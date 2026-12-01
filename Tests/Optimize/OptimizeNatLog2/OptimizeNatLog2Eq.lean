@@ -38,10 +38,10 @@ namespace Test.OptimizeNatLog2Eq
 -- `e < 1 ==> 0 = e` is applied first, then the rule
 #testOptimize [ "Log2EqZero_7" ] (norm-result: 1) ∀ (x : Nat), Nat.log2 x < 1 ===> ∀ (x : Nat), x < 2
 
--- ∀ (x : Nat), x ≠ 0 → Nat.log2 (2 * x) = 1 ===> ∀ (x : Nat), ¬ (0 = x) → x < 2
+-- ∀ (x : Nat), x ≠ 0 → Nat.log2 (2 * x) = 1 ===> ∀ (x : Nat), 0 < x → x < 2
 -- restart: `1 + Nat.log2 x = 1 ==> 0 = Nat.log2 x ==> x < 2`
 #testOptimize [ "Log2EqZero_8" ] (norm-result: 1)
-  ∀ (x : Nat), x ≠ 0 → Nat.log2 (2 * x) = 1 ===> ∀ (x : Nat), ¬ 0 = x → x < 2
+  ∀ (x : Nat), x ≠ 0 → Nat.log2 (2 * x) = 1 ===> ∀ (x : Nat), 0 < x → x < 2
 
 
 /-! Test cases for simplification rule `N = n.log2 ==> ¬ (n < "2 ^ N") ∧ n < "2 ^ (N + 1)"`. -/
@@ -102,8 +102,8 @@ namespace Test.OptimizeNatLog2Eq
 -- `Nat.log2 8` is folded beforehand
 #testOptimize [ "Log2EqNoNorm_5" ] Nat.log2 8 = 3 ===> True
 
--- ∀ (x y : Nat), x ≠ 0 → Nat.log2 (x * 2 ^ y) = y ===> ∀ (x y : Nat), ¬ (0 = x) → y = y + Nat.log2 x
+-- ∀ (x y : Nat), x ≠ 0 → Nat.log2 (x * 2 ^ y) = y ===> ∀ (x y : Nat), 0 < x → y = y + Nat.log2 x
 #testOptimize [ "Log2EqNoNorm_6" ] (norm-result: 1)
-  ∀ (x y : Nat), x ≠ 0 → Nat.log2 (x * 2 ^ y) = y ===> ∀ (x y : Nat), ¬ 0 = x → y = Nat.add y (Nat.log2 x)
+  ∀ (x y : Nat), x ≠ 0 → Nat.log2 (x * 2 ^ y) = y ===> ∀ (x y : Nat), 0 < x → y = Nat.add y (Nat.log2 x)
 
 end Test.OptimizeNatLog2Eq

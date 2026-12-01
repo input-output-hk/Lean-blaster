@@ -278,7 +278,7 @@ def natZeroLtSumReduce? (op1 op2 : Expr) : TranslateEnvT (Option Expr) := do
 
 /-- Given `op1` and `op2` corresponding to the operands for `LT.lt`, perform the following:
      - When `op1 := n.log2 ∧ op2 := n`
-          - return `some ¬ (n = 0)`
+          - return `some 0 < n`
      - When `op1 := n.log2 ∧ op2 := N ∧ N ≠ 0`
         - return `some n < "2 ^ N"`
      - When `op1 := n.log2 ∧ (nonZeroNatInHyps n ∨ nonZeroNatInHyps op2)`
@@ -293,7 +293,7 @@ def natLogLtReduce? (op1 op2 : Expr) : TranslateEnvT (Option Expr) := do
   if let some n := natLog2? op1 then
     if exprEq n op2 then
       setRestart
-      return ← mkAppExpr (← mkPropNotOp) (← mkNatEqExpr (← mkNatLitExpr 0) n)
+      return ← mkNatLtExpr (← mkNatLitExpr 0) n
     if let some x := isNatValue? op2
     then
       if x != 0 then
@@ -386,7 +386,7 @@ def natPowLtReduce? (op1 op2 : Expr) : TranslateEnvT (Option Expr) := do
      - 0 < x + y ==> False (if Type (x) = Int ∧ leqZeroIntInHyps x ∧ ltZeroIntInHyps y)
      - 0 < x + y ==> True (if Type (x) = Nat ∧ (nonZeroNatInHyps x ∨ nonZeroNatInHyps y))
      - n.log2 < N ==> n < 2 ^ N (if Type (n) = Nat ∧ N ≠ 0)
-     - n.log2 < n ==> ¬ (n = 0) (if Type (n) = Nat)
+     - n.log2 < n ==> 0 < n (if Type (n) = Nat)
      - n.log2 < k ==> n < 2 ^ k (if Type (n) = Nat ∧ (nonZeroNatInHyps n ∨ nonZeroNatInHyps k)
      - n < n.log2 ==> False (if Type (n) = Nat)
      - k < n.log2 ==> ¬ (n < 2 ^ (1 + k))

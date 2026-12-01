@@ -92,6 +92,9 @@ namespace Test.OptimizeNatLog2PowLT
 -- ∀ (x : Nat), x < 2 ^ (Nat.log2 x + 1) → x < 2 ^ (Nat.log2 x + 2) ===> True
 #testOptimize [ "Log2PowLtSucc_9" ] ∀ (x : Nat), x < 2 ^ (Nat.log2 x + 1) → x < 2 ^ (Nat.log2 x + 2) ===> True
 
+-- ∀ (x : Nat), 2 ≤ x → x < 2 ^ Nat.log2 x ===> ∀ (x : Nat), x < 2
+#testOptimize [ "Log2PowLtSucc_10" ] (norm-result: 1)
+  ∀ (x : Nat), 2 ≤ x → x < 2 ^ Nat.log2 x ===> ∀ (x : Nat), x < 2
 
 /-! Test cases to ensure that the simplification rules are not applied without the non-zero
     hypothesis, or when the operands do not have the expected shape. -/
@@ -99,12 +102,6 @@ namespace Test.OptimizeNatLog2PowLT
 -- ∀ (x : Nat), x < 2 ^ Nat.log2 x ===> ∀ (x : Nat), x < 2 ^ Nat.log2 x
 #testOptimize [ "Log2PowLtNoNorm_1" ] (norm-result: 1)
   ∀ (x : Nat), x < 2 ^ Nat.log2 x ===> ∀ (x : Nat), x < Nat.pow 2 (Nat.log2 x)
-
--- ∀ (x : Nat), 2 ≤ x → x < 2 ^ Nat.log2 x ===> ∀ (x : Nat), ¬ (x < 2) → x < 2 ^ Nat.log2 x
--- `¬ (x < 2)` is not a recognized non-zero hypothesis
--- NOTE: Will be simplified via patch in blaster extension
-#testOptimize [ "Log2PowLtNoNorm_2" ] (norm-result: 1)
-  ∀ (x : Nat), 2 ≤ x → x < 2 ^ Nat.log2 x ===> ∀ (x : Nat), ¬ x < 2 → x < Nat.pow 2 (Nat.log2 x)
 
 -- ∀ (x : Nat), 2 ^ Nat.log2 x < x + 1 ===> ∀ (x : Nat), ¬ (x < 2 ^ Nat.log2 x)
 #testOptimize [ "Log2PowLtNoNorm_3" ] (norm-result: 1)
@@ -120,14 +117,14 @@ namespace Test.OptimizeNatLog2PowLT
 #testOptimize [ "Log2PowLtNoNorm_5" ] (norm-result: 1)
   ∀ (x y : Nat), x < 2 ^ (Nat.log2 y + 1) ===> ∀ (x y : Nat), x < Nat.pow 2 (Nat.add 1 (Nat.log2 y))
 
--- ∀ (x y : Nat), x ≠ 0 → x < 2 ^ Nat.log2 y ===> ∀ (x y : Nat), ¬ (0 = x) → x < 2 ^ Nat.log2 y
+-- ∀ (x y : Nat), x ≠ 0 → x < 2 ^ Nat.log2 y ===> ∀ (x y : Nat), 0 < x → x < 2 ^ Nat.log2 y
 #testOptimize [ "Log2PowLtNoNorm_6" ] (norm-result: 1)
-  ∀ (x y : Nat), x ≠ 0 → x < 2 ^ Nat.log2 y ===> ∀ (x y : Nat), ¬ 0 = x → x < Nat.pow 2 (Nat.log2 y)
+  ∀ (x y : Nat), x ≠ 0 → x < 2 ^ Nat.log2 y ===> ∀ (x y : Nat), 0 < x → x < Nat.pow 2 (Nat.log2 y)
 
--- ∀ (x : Nat), x ≠ 0 → x < 2 ^ Nat.log2 (x + 1) ===> ∀ (x : Nat), ¬ (0 = x) → x < 2 ^ Nat.log2 (1 + x)
+-- ∀ (x : Nat), x ≠ 0 → x < 2 ^ Nat.log2 (x + 1) ===> ∀ (x : Nat), 0 < x → x < 2 ^ Nat.log2 (1 + x)
 #testOptimize [ "Log2PowLtNoNorm_7" ] (norm-result: 1)
   ∀ (x : Nat), x ≠ 0 → x < 2 ^ Nat.log2 (x + 1)
-  ===> ∀ (x : Nat), ¬ 0 = x → x < Nat.pow 2 (Nat.log2 (Nat.add 1 x))
+  ===> ∀ (x : Nat), 0 < x → x < Nat.pow 2 (Nat.log2 (Nat.add 1 x))
 
 -- ∀ (x : Nat), x < 2 ^ (Nat.log2 (x + 1) + 1) ===> ∀ (x : Nat), x < 2 ^ (1 + Nat.log2 (1 + x))
 #testOptimize [ "Log2PowLtNoNorm_8" ] (norm-result: 1)
@@ -139,9 +136,9 @@ namespace Test.OptimizeNatLog2PowLT
 #testOptimize [ "Log2PowLtNoNorm_9" ] (norm-result: 1)
   ∀ (x : Nat), x < 4 ^ (Nat.log2 x + 1) ===> ∀ (x : Nat), x < Nat.pow 4 (Nat.add 1 (Nat.log2 x))
 
--- ∀ (x : Nat), x ≠ 0 → x < 4 ^ Nat.log2 x ===> ∀ (x : Nat), ¬ (0 = x) → x < 4 ^ Nat.log2 x
+-- ∀ (x : Nat), x ≠ 0 → x < 4 ^ Nat.log2 x ===> ∀ (x : Nat), 0 < x → x < 4 ^ Nat.log2 x
 #testOptimize [ "Log2PowLtNoNorm_10" ] (norm-result: 1)
-  ∀ (x : Nat), x ≠ 0 → x < 4 ^ Nat.log2 x ===> ∀ (x : Nat), ¬ 0 = x → x < Nat.pow 4 (Nat.log2 x)
+  ∀ (x : Nat), x ≠ 0 → x < 4 ^ Nat.log2 x ===> ∀ (x : Nat), 0 < x → x < Nat.pow 4 (Nat.log2 x)
 
 -- ∀ (x y : Nat), x < 2 ^ (Nat.log2 x + y) ===> ∀ (x y : Nat), x < 2 ^ (y + Nat.log2 x)
 -- the summand is not a literal
@@ -152,9 +149,9 @@ namespace Test.OptimizeNatLog2PowLT
 #testOptimize [ "Log2PowLtNoNorm_12" ] (norm-result: 1)
   ∀ (x : Nat), x < 2 ^ (2 * Nat.log2 x) ===> ∀ (x : Nat), x < Nat.pow 2 (Nat.mul 2 (Nat.log2 x))
 
--- ∀ (x : Nat), x ≠ 0 → 2 ^ Nat.log2 x < x ===> ∀ (x : Nat), ¬ (0 = x) → 2 ^ Nat.log2 x < x
+-- ∀ (x : Nat), x ≠ 0 → 2 ^ Nat.log2 x < x ===> ∀ (x : Nat), 0 < x → 2 ^ Nat.log2 x < x
 -- the power is the left operand
 #testOptimize [ "Log2PowLtNoNorm_13" ] (norm-result: 1)
-  ∀ (x : Nat), x ≠ 0 → 2 ^ Nat.log2 x < x ===> ∀ (x : Nat), ¬ 0 = x → Nat.pow 2 (Nat.log2 x) < x
+  ∀ (x : Nat), x ≠ 0 → 2 ^ Nat.log2 x < x ===> ∀ (x : Nat), 0 < x → Nat.pow 2 (Nat.log2 x) < x
 
 end Test.OptimizeNatLog2PowLT

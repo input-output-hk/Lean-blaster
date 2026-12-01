@@ -115,10 +115,10 @@ namespace Test.OptimizeNatLog2LT
 #testOptimize [ "Log2LtRight_17" ] ∀ (x : Nat), Nat.log2 (x + 1) ≤ x ===> True
 
 
-/-! Test cases for simplification rule `n.log2 < n ==> ¬ (0 = n)`. -/
+/-! Test cases for simplification rule `n.log2 < n ==> 0 < n`. -/
 
--- ∀ (x : Nat), Nat.log2 x < x ===> ∀ (x : Nat), ¬ (0 = x)
-#testOptimize [ "Log2LtOperand_1" ] (norm-result: 1) ∀ (x : Nat), Nat.log2 x < x ===> ∀ (x : Nat), ¬ 0 = x
+-- ∀ (x : Nat), Nat.log2 x < x ===> ∀ (x : Nat), 0 < x
+#testOptimize [ "Log2LtOperand_1" ] (norm-result: 1) ∀ (x : Nat), Nat.log2 x < x ===> ∀ (x : Nat), 0 < x
 
 -- ∀ (x : Nat), x ≠ 0 → Nat.log2 x < x ===> True
 #testOptimize [ "Log2LtOperand_2" ] ∀ (x : Nat), x ≠ 0 → Nat.log2 x < x ===> True
@@ -153,10 +153,10 @@ namespace Test.OptimizeNatLog2LT
 -- `e < 1 ==> 0 = e` has precedence, then `0 = n.log2 ==> n < 2` (see `natLogEqRel?` in `optimizeEq`)
 #testOptimize [ "Log2LtCst_5" ] (norm-result: 1) ∀ (x : Nat), Nat.log2 x < 1 ===> ∀ (x : Nat), x < 2
 
--- ∀ (x : Nat), x ≠ 0 → Nat.log2 (2 * x) < 3 ===> ∀ (x : Nat), ¬ (0 = x) → x < 4
+-- ∀ (x : Nat), x ≠ 0 → Nat.log2 (2 * x) < 3 ===> ∀ (x : Nat), 0 < x → x < 4
 -- restart: `1 + Nat.log2 x < 3 ==> Nat.log2 x < 2 ==> x < 4`
 #testOptimize [ "Log2LtCst_6" ] (norm-result: 1)
-  ∀ (x : Nat), x ≠ 0 → Nat.log2 (2 * x) < 3 ===> ∀ (x : Nat), ¬ 0 = x → x < 4
+  ∀ (x : Nat), x ≠ 0 → Nat.log2 (2 * x) < 3 ===> ∀ (x : Nat), 0 < x → x < 4
 
 -- ∀ (x : Nat), Nat.log2 x < 5 → x < 32 ===> True
 #testOptimize [ "Log2LtCst_7" ] ∀ (x : Nat), Nat.log2 x < 5 → x < 32 ===> True
@@ -206,13 +206,13 @@ namespace Test.OptimizeNatLog2LT
 /-! Test cases for simplification rule
     `n.log2 < k ==> n < 2 ^ k (if nonZeroNatInHyps n ∨ nonZeroNatInHyps k)`. -/
 
--- ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y ===> ∀ (x y : Nat), ¬ (0 = x) → x < 2 ^ y
+-- ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y ===> ∀ (x y : Nat), 0 < x → x < 2 ^ y
 #testOptimize [ "Log2LtHyp_1" ] (norm-result: 1)
-  ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y ===> ∀ (x y : Nat), ¬ 0 = x → x < Nat.pow 2 y
+  ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y ===> ∀ (x y : Nat), 0 < x → x < Nat.pow 2 y
 
--- ∀ (x y : Nat), y ≠ 0 → Nat.log2 x < y ===> ∀ (x y : Nat), ¬ (0 = y) → x < 2 ^ y
+-- ∀ (x y : Nat), y ≠ 0 → Nat.log2 x < y ===> ∀ (x y : Nat), 0 < y) → x < 2 ^ y
 #testOptimize [ "Log2LtHyp_2" ] (norm-result: 1)
-  ∀ (x y : Nat), y ≠ 0 → Nat.log2 x < y ===> ∀ (x y : Nat), ¬ 0 = y → x < Nat.pow 2 y
+  ∀ (x y : Nat), y ≠ 0 → Nat.log2 x < y ===> ∀ (x y : Nat), 0 < y → x < Nat.pow 2 y
 
 -- ∀ (x y : Nat), 0 < x → Nat.log2 x < y ===> ∀ (x y : Nat), 0 < x → x < 2 ^ y
 #testOptimize [ "Log2LtHyp_3" ] (norm-result: 1)
@@ -222,22 +222,22 @@ namespace Test.OptimizeNatLog2LT
 #testOptimize [ "Log2LtHyp_4" ] (norm-result: 1)
   ∀ (x y : Nat), 0 < y → Nat.log2 x < y ===> ∀ (x y : Nat), 0 < y → x < Nat.pow 2 y
 
--- ∀ (x y : Nat), x ≠ 0 → y ≤ Nat.log2 x ===> ∀ (x y : Nat), ¬ (0 = x) → ¬ (x < 2 ^ y)
+-- ∀ (x y : Nat), x ≠ 0 → y ≤ Nat.log2 x ===> ∀ (x y : Nat), 0 < x → ¬ (x < 2 ^ y)
 -- restart: `y ≤ Nat.log2 x ==> ¬ (Nat.log2 x < y) ==> ¬ (x < 2 ^ y)`
 #testOptimize [ "Log2LtHyp_5" ] (norm-result: 1)
-  ∀ (x y : Nat), x ≠ 0 → y ≤ Nat.log2 x ===> ∀ (x y : Nat), ¬ 0 = x → ¬ x < Nat.pow 2 y
+  ∀ (x y : Nat), x ≠ 0 → y ≤ Nat.log2 x ===> ∀ (x y : Nat), 0 < x → ¬ x < Nat.pow 2 y
 
--- ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < 2 ^ y ===> ∀ (x y : Nat), ¬ (0 = x) → x < 2 ^ 2 ^ y
+-- ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < 2 ^ y ===> ∀ (x y : Nat), 0 < x → x < 2 ^ 2 ^ y
 #testOptimize [ "Log2LtHyp_6" ] (norm-result: 1)
-  ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < 2 ^ y ===> ∀ (x y : Nat), ¬ 0 = x → x < Nat.pow 2 (Nat.pow 2 y)
+  ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < 2 ^ y ===> ∀ (x y : Nat), 0 < x → x < Nat.pow 2 (Nat.pow 2 y)
 
--- ∀ (x y z : Nat), x ≠ 0 → Nat.log2 x < y + z ===> ∀ (x y z : Nat), ¬ (0 = x) → x < 2 ^ (y + z)
+-- ∀ (x y z : Nat), x ≠ 0 → Nat.log2 x < y + z ===> ∀ (x y z : Nat), 0 < x → x < 2 ^ (y + z)
 #testOptimize [ "Log2LtHyp_7" ] (norm-result: 1)
-  ∀ (x y z : Nat), x ≠ 0 → Nat.log2 x < y + z ===> ∀ (x y z : Nat), ¬ 0 = x → x < Nat.pow 2 (Nat.add y z)
+  ∀ (x y z : Nat), x ≠ 0 → Nat.log2 x < y + z ===> ∀ (x y z : Nat), 0 < x → x < Nat.pow 2 (Nat.add y z)
 
--- ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y * 2 ===> ∀ (x y : Nat), ¬ (0 = x) → x < 2 ^ (2 * y)
+-- ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y * 2 ===> ∀ (x y : Nat), 0 < x → x < 2 ^ (2 * y)
 #testOptimize [ "Log2LtHyp_8" ] (norm-result: 1)
-  ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y * 2 ===> ∀ (x y : Nat), ¬ 0 = x → x < Nat.pow 2 (Nat.mul 2 y)
+  ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y * 2 ===> ∀ (x y : Nat), 0 < x → x < Nat.pow 2 (Nat.mul 2 y)
 
 -- ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y → x < 2 ^ y ===> True
 #testOptimize [ "Log2LtHyp_9" ] ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < y → x < 2 ^ y ===> True
@@ -245,10 +245,10 @@ namespace Test.OptimizeNatLog2LT
 -- ∀ (x y : Nat), x ≠ 0 → (Nat.log2 x < y) = (x < 2 ^ y) ===> True
 #testOptimize [ "Log2LtHyp_10" ] ∀ (x y : Nat), x ≠ 0 → (Nat.log2 x < y) = (x < 2 ^ y) ===> True
 
--- ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < Nat.log2 y ===> ∀ (x y : Nat), ¬ (0 = x) → x < 2 ^ Nat.log2 y
+-- ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < Nat.log2 y ===> ∀ (x y : Nat), 0 < x → x < 2 ^ Nat.log2 y
 -- the rules on the left operand have precedence over `k < n.log2 ==> ¬ (n < 2 ^ (1 + k))`
 #testOptimize [ "Log2LtHyp_11" ] (norm-result: 1)
-  ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < Nat.log2 y ===> ∀ (x y : Nat), ¬ 0 = x → x < Nat.pow 2 (Nat.log2 y)
+  ∀ (x y : Nat), x ≠ 0 → Nat.log2 x < Nat.log2 y ===> ∀ (x y : Nat), 0 < x → x < Nat.pow 2 (Nat.log2 y)
 
 -- ∀ (x y : Nat), Nat.log2 x < 2 ^ y ===> ∀ (x y : Nat), x < 2 ^ 2 ^ y
 -- `2 ^ y` is syntactically non-zero: no hypothesis needed
@@ -322,9 +322,9 @@ namespace Test.OptimizeNatLog2LT
 -- `Nat.log2 (2 ^ x)` is simplified to `x` beforehand, then `e < N + e ==> True`
 #testOptimize [ "Log2LtNoNorm_12" ] ∀ (x : Nat), Nat.log2 (2 ^ x) < x + 1 ===> True
 
--- ∀ (x : Nat), x = 0 → Nat.log2 x < x ===> ∀ (x : Nat), ¬ (0 = x)
--- `x` is substituted by `0` from the hypothesis: `Nat.log2 0 < 0 ==> False`, then `0 = x → False ==> ¬ (0 = x)`
+-- ∀ (x : Nat), x = 0 → Nat.log2 x < x ===> ∀ (x : Nat), 0 < x
+-- `x` is substituted by `0` from the hypothesis: `Nat.log2 0 < 0 ==> False`, then `0 = x → False ==> ¬ 0 = x ==> 0 < x`
 #testOptimize [ "Log2LtNoNorm_13" ] (norm-result: 1)
-  ∀ (x : Nat), x = 0 → Nat.log2 x < x ===> ∀ (x : Nat), ¬ 0 = x
+  ∀ (x : Nat), x = 0 → Nat.log2 x < x ===> ∀ (x : Nat), 0 < x
 
 end Test.OptimizeNatLog2LT
