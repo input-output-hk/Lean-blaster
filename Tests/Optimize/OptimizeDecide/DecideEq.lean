@@ -197,7 +197,7 @@ inductive Color where
 
 -- ∀ (α : Type) (xs ys : List α), [BEq α] → (xs == ys) = !p ===>
 -- ∀ (α : Type) (xs ys : List α), [BEq α] → (!p) = (List.beq xs ys)
-#testOptimize [ "EqBoolBeqUnchanged_2"] ∀ (α : Type) (xs ys : List α), [BEq α] → (xs == ys) = !p ===>
+#testOptimize [ "EqBoolBeqUnchanged_2", proof ] ∀ (α : Type) (xs ys : List α), [BEq α] → (xs == ys) = !p ===>
                                         ∀ (α : Type) (xs ys : List α), [BEq α] → (!p) = (List.beq xs ys)
 
 -- ∀ (rb ry : Color), [BEq Color] → false = (rb == ry) ===>

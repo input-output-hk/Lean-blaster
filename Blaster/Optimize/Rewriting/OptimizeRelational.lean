@@ -416,7 +416,7 @@ def natZeroLtSumReduce? (op1 op2 : Expr) : TranslateEnvT (Option Expr) := do
   | _ => return none
 
 /-- Apply the following simplification/normalization rules on `LT.lt` :
-     - e1 < e2 ==> False (if e1 =ₚₜᵣ e2)    [proof: Blaster.{nat,int,string}_lt_self_eq_false]
+     - e1 < e2 ==> False (if e1 =ₚₜᵣ e2)    [proof: Blaster.{nat,int,string,bool}_lt_self_eq_false]
      - e < 0 ==> False (if Type(e) = Nat)   [proof: Blaster.nat_lt_zero_eq_false]
      - 0 < -e ==> e < 0 (if Type(e) = Int)  [proof: Blaster.int_zero_lt_neg_eq_lt_zero]
      - N1 < N2 ==> N1 "<" N2    [proof: Blaster.{nat,int}_lt_eq_{true,false}]
@@ -479,6 +479,8 @@ def optimizeLT (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
      pushProofStep (.rewrite (mkApp (mkConst ``Blaster.int_lt_self_eq_false) op1))
    else if lt_type.isConstOf ``String then
      pushProofStep (.rewrite (mkApp (mkConst ``Blaster.string_lt_self_eq_false) op1))
+   else if lt_type.isConstOf ``Bool then
+     pushProofStep (.rewrite (mkApp (mkConst ``Blaster.bool_lt_self_eq_false) op1))
    return (← mkPropFalse)
  if (isZeroNat op2) then
    pushProofStep (.rewrite (mkConst ``Blaster.nat_lt_zero_eq_false))
@@ -579,8 +581,11 @@ def optimizeLT (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
      - e1 ≤ e2 ==> ¬ (e2 < e1) (if Type(e1) = Nat)   [proof: Blaster.nat_le_eq_not_lt]
      - e1 ≤ e2 ==> ¬ (e2 < e1) (if Type(e1) = Int)   [proof: Blaster.int_le_eq_not_lt]
      - e1 ≤ e2 ==> ¬ (e2 < e1) (if Type(e1) = String)   [proof: Blaster.string_le_eq_not_lt]
+     - e1 ≤ e2 ==> ¬ (e2 < e1) (if Type(e1) = Bool)   [proof: Blaster.bool_le_eq_not_lt]
+     - LE.le ==> λ x y => ¬ (y < x) (if Type(x) = Nat)   [proof: Blaster.nat_le_fun_eq]
      - LE.le ==> λ x y => ¬ (y < x) (if Type(x) = Int)   [proof: Blaster.int_le_fun_eq]
      - LE.le ==> λ x y => ¬ (y < x) (if Type(x) = String)   [proof: Blaster.string_le_fun_eq]
+     - LE.le ==> λ x y => ¬ (y < x) (if Type(x) = Bool)   [proof: Blaster.bool_le_fun_eq]
 
    This normalization rule is applied only when isOpaqueRelational predicate is satisfied
 
@@ -606,16 +611,22 @@ def optimizeLE (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
      pushProofStep (.rewrite (mkApp2 (mkConst ``Blaster.int_le_eq_not_lt) op1 op2))
    else if le_type.isConstOf ``String then
      pushProofStep (.rewrite (mkApp2 (mkConst ``Blaster.string_le_eq_not_lt) op1 op2))
+   else if le_type.isConstOf ``Bool then
+     pushProofStep (.rewrite (mkApp2 (mkConst ``Blaster.bool_le_eq_not_lt) op1 op2))
    setRestart
    mkNotLtExpr le_type op2 op1
  else if args.size == 2 then
    -- we need to return a lambda term here, i.e.,
    -- λ e1 e2 => ¬ (e2 < e1)
    let le_type := args[0]!
-   if le_type.isConstOf ``Int then
+   if le_type.isConstOf ``Nat then
+     pushProofStep (.rewrite (mkConst ``Blaster.nat_le_fun_eq))
+   else if le_type.isConstOf ``Int then
      pushProofStep (.rewrite (mkConst ``Blaster.int_le_fun_eq))
    else if le_type.isConstOf ``String then
      pushProofStep (.rewrite (mkConst ``Blaster.string_le_fun_eq))
+   else if le_type.isConstOf ``Bool then
+     pushProofStep (.rewrite (mkConst ``Blaster.bool_le_fun_eq))
    let body ← mkNotLtExpr le_type (← mkBVarExpr 0) (← mkBVarExpr 1)
    let lam1 ← mkLambdaExpr `y BinderInfo.default le_type body
    mkLambdaExpr `x BinderInfo.default le_type lam1

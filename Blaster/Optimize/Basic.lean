@@ -330,7 +330,7 @@ def cacheOpaqueRecFun : TranslateEnvT Unit := do
 def Optimize.mainAux (e : Expr) (applyHashCons := true) : TranslateEnvT Expr := do
   -- populate recFunInstCache with recursive function definition.
   cacheOpaqueRecFun
-  clearProofStacks
+  clearProofStacks e
   -- hash cons expression before optimization
   if applyHashCons
   then optimizeExpr (← hashcons e)

@@ -379,7 +379,7 @@ def powerNAddOne (a : Int) (n : Nat) : Int :=
 
 -- ∀ (x : Int) (n : Nat), powerNAddOne x n = x ^ n ===>
 -- ∀ (x : Int) (n : Nat), Int.pow x n = powerNAddOne x n
-#testOptimize [ "NormRecUnchanged_1" ]
+#testOptimize [ "NormRecUnchanged_1", proof ]
   ∀ (x : Int) (n : Nat), powerNAddOne x n = x ^ n ===>
   ∀ (x : Int) (n : Nat), Int.pow x n = powerNAddOne x n
 
@@ -418,7 +418,7 @@ def listPolyBeqInverse [BEq α] (xs : List α) (ys : List α) : Bool :=
 -- ∀ (α : Type) (xs ys : List α), [BEq α] → listPolyBeq xs ys = (xs == ys) ===>
 -- ∀ (α : Type) (xs ys : List α), [BEq α] → List.beq xs ys = listPolyBeqInverse xs ys
 -- NOTE: Test cases to ensure that structural equivalence no match are not wrongly applied
-#testOptimize [ "NormRecUnchanged_4" ]
+#testOptimize [ "NormRecUnchanged_4", proof ]
   ∀ (α : Type) (xs ys : List α), [BEq α] → listPolyBeqInverse xs ys = (xs == ys) ===>
   ∀ (α : Type) (xs ys : List α), [BEq α] → List.beq xs ys = listPolyBeqInverse xs ys
 
@@ -445,7 +445,7 @@ def powerNatBug (a : Nat) (n : Nat) : Nat :=
 
 -- ∀ (x y : Nat), powerNatBug x y = x ^ y ===>
 -- ∀ (x y : Nat), Nat.pow x y = powerNatBug x y
-#testOptimize [ "NormRecUnchanged_6" ]
+#testOptimize [ "NormRecUnchanged_6", proof ]
   ∀ (x y : Nat), powerNatBug x y = x ^ y ===> ∀ (x y : Nat), Nat.pow x y = powerNatBug x y
 
 

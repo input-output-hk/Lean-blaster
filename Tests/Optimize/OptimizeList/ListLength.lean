@@ -43,10 +43,10 @@ variable (α : Type) (a b c : α) (xs : List α) (x : Nat)
 /-! Test cases for rule `List.length (e₁ :: e₂ :: ... :: eₙ :: x) ===> n + List.length x`. -/
 
 -- (a :: b :: xs).length ===> 2 + List.length xs
-#testOptimize [ "ListLengthCons_1" ] (norm-result: 1) (a :: b :: xs).length ===> Nat.add 2 (List.length xs)
+#testOptimize [ "ListLengthCons_1", proof ] (norm-result: 1) (a :: b :: xs).length ===> Nat.add 2 (List.length xs)
 
 -- (a :: xs).length ===> 1 + List.length xs
-#testOptimize [ "ListLengthCons_2" ] (norm-result: 1) (a :: xs).length ===> Nat.add 1 (List.length xs)
+#testOptimize [ "ListLengthCons_2", proof ] (norm-result: 1) (a :: xs).length ===> Nat.add 1 (List.length xs)
 
 -- List.length (a :: xs) = List.length xs + 1 ===> True
 #testOptimize [ "ListLengthCons_3", proof ] List.length (a :: xs) = List.length xs + 1 ===> True

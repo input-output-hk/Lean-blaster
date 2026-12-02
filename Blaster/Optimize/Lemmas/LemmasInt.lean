@@ -114,6 +114,10 @@ protected theorem int_toNat_neg_ofNat (n : Nat) : Int.toNat (-(Int.ofNat n)) = 0
 protected theorem int_negSucc_eq (n : Nat) : Int.negSucc n = -(Int.ofNat (1 + n)) :=
   Nat.add_comm n 1 ▸ rfl
 
+/-! Lemma to validate normalization rule `Int.negSucc ==> λ n => Int.neg (Int.ofNat (1 + n))`. -/
+protected theorem int_negSucc_fun_eq : Int.negSucc = fun n => -(Int.ofNat (1 + n)) :=
+  funext Blaster.int_negSucc_eq
+
 /-! Lemma to validate simplification rule `N1 + -(N2 + n) ==> (N1 "-" N2) + -n`. -/
 protected theorem int_add_neg_add (a b c : Int) : a + -(b + c) = (a - b) + -c := by omega
 

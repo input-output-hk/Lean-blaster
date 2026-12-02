@@ -52,12 +52,12 @@ namespace Test.BEqList
 
 -- ∀ (α : Type) (x : List α), [BEq α] → List.nil == x ===>
 -- ∀ (α : Type) (x : List α), [BEq α] → true = (List.beq List.nil x)
-#testOptimize [ "BEqListUnchanged_5" ] ∀ (α : Type) (x : List α), [BEq α] → List.nil == x ===>
+#testOptimize [ "BEqListUnchanged_5", proof ] ∀ (α : Type) (x : List α), [BEq α] → List.nil == x ===>
                                        ∀ (α : Type) (x : List α), [BEq α] → true = (List.beq List.nil x)
 
 -- ∀ (α : Type) (x : α) (xs ys : List α), [BEq α] → (x :: xs) == ys ===>
 -- ∀ (α : Type) (x : α) (xs ys : List α), [BEq α] → true = (List.beq (x :: xs) ys)
-#testOptimize [ "BEqListUnchanged_6" ] ∀ (α : Type) (x : α) (xs ys : List α), [BEq α] → (x :: xs) == ys ===>
+#testOptimize [ "BEqListUnchanged_6", proof ] ∀ (α : Type) (x : α) (xs ys : List α), [BEq α] → (x :: xs) == ys ===>
                                        ∀ (α : Type) (x : α) (xs ys : List α), [BEq α] → true = (List.beq (x :: xs) ys)
 
 

@@ -1,6 +1,7 @@
 import Lean
 import Blaster.Optimize.Expr
 import Blaster.Optimize.Env
+import Blaster.Optimize.Lemmas.LemmasNat
 
 open Lean Meta Elab
 
@@ -214,13 +215,18 @@ def cstListLength? (f lsort slist : Expr): TranslateEnvT (Option Expr) := do
   | _ => if nbElem == 0 then return none
          else
            setRestart
+           if let Expr.const _ us := f then
+             let n := mkRawNatLit nbElem
+             let h := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) (mkApp2 f lsort slist)
+             pushProofStep
+               (.rewrite (mkApp5 (mkConst ``Blaster.list_length_cons_eq us) lsort slist rlist n h))
            mkApp2Expr (← mkNatAddOp) (← mkNatLitExpr nbElem) (← mkApp2Expr f lsort rlist)
  visit slist 0
 
 /-- Apply the following simplification/normalization rules on `List.length` :
      - List.length [] ===> 0
      - List.length [e₁, e₂, ..., eₙ] ===> n
-     - List.length (e₁ :: e₂ :: ... :: eₙ :: x) ===> n + List.length x
+     - List.length (e₁ :: e₂ :: ... :: eₙ :: x) ===> n + List.length x    [proof: Blaster.list_length_cons_eq]
    Assume that f = Expr.const ``List.length.
    Optimization are not applied when args.size ≠ 2 (e.g., List.length as HOF)
 -/

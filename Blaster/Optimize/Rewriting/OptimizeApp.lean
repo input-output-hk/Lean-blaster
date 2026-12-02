@@ -268,7 +268,7 @@ def optimizeApp
         - when ∀ i ∈ [1..n], ¬ isExplicit tᵢ:
            - return none
         - otherwise:
-           - return `etaExpand (mkAppN f args)`
+           - return `etaExpand (mkAppN f args)`    [proof: eta step, see `classFunParams?`]
      - otherwise `none`
     Assume that `f` does not satisfy `isNotFun` predicate
 -/
@@ -278,6 +278,8 @@ def normPartialFun? (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr)
  if pInfo.paramsInfo.size <= args.size then return none
  let nbImplicits := pInfo.paramsInfo.foldl (fun acc p => if !p.isExplicit then acc + 1 else acc) 0
  if nbImplicits == args.size then return none
+ -- record the class parameters and instance for which a class function was not unfolded
+ pushProofStep (.eta f (((← classFunParams? f args).map (·.2)).getD #[]) args.size)
  etaExpand (← mkAppNExpr f args)
 
  where

@@ -426,7 +426,12 @@ def isInOptimizeEnvCache (a : Expr) (stack : List OptimizeStack) (mvarDecls : Op
   let useCache := !a.hasMVar
   if useCache then
     let cached := ← isInOptimizeCache? a isGlobal env
-    if !exprEq cached instCacheMiss then Sum.inr <$> stackContinuity stack cached
+    if !exprEq cached instCacheMiss then
+      -- NOTE: steps of an unapplied constant are pushed at every cache hit, as its entry may have
+      -- been created while steps were discarded (e.g., by `cacheOpaqueRecFun`)
+      if let .const n _ := a then
+        if !exprEq cached a then pushUnappliedConstSteps n
+      Sum.inr <$> stackContinuity stack cached
     else return Sum.inl (.InitOptimizeReturn a isGlobal mvarDecls :: stack)
   else return Sum.inl (.InitOptimizeReturn a isGlobal mvarDecls :: stack)
 

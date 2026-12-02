@@ -319,3 +319,9 @@ example : (∀ (x : Nat), x > 5 → ∀ (_c : Color), False) = ∀ (x : Nat), x 
 opaque PP : Nat → Nat → Nat → Prop
 def unfoldsToForall (x : Nat) : Prop := ∀ y : Nat, PP x (0 + y) 0
 example : (∀ (x : Nat), unfoldsToForall x) = ∀ (x y : Nat), PP x y 0 := by blaster
+
+-- Instance resolution with a local instance in the tactic context
+structure CtxPt where x : Nat
+def CtxPt.add (a b : CtxPt) : CtxPt := ⟨a.x + b.x⟩
+instance : Add CtxPt := ⟨CtxPt.add⟩
+example {α : Type} [Inhabited α] (a b : CtxPt) : a + b = b + a := by blaster

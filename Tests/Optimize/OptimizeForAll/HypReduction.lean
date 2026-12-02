@@ -109,7 +109,7 @@ namespace Test.HypReduction
 -- ∀ (a b c : Prop) (x y z : Int) [Decidable c] [Decidable b],
 --   (a ∧ c) → b → (if (c ∧ b) then x else y) > z ===>
 -- ∀ (a b c : Prop) (y z : Int), (a ∧ c) → b → z < y
-#testOptimize [ "HypReduction_15" ]
+#testOptimize [ "HypReduction_15", proof ]
   ∀ (a b c : Prop) (x y z : Int) [Decidable c] [Decidable b],
     (a ∧ c) → b → (if (c ∧ b) then x else y) > z ===>
   ∀ (a b c : Prop) (y z : Int), (a ∧ c) → b → z < y

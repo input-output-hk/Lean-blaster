@@ -353,20 +353,20 @@ def intMapper [IntClass] (x : Int) : Nat := IntClass.map x
 
 -- ∀ (x : Nat) (xs : List Nat), List.foldr Nat.add x (List.map Nat.succ xs) ≥ x ===>
 -- ∀ (x : Nat) (xs : List Nat), ¬ List.foldr Nat.add x (List.map (λ a => Nat.add 1 a) xs) < x
-#testOptimize [ "ConstClassCtorArg_2" ] (norm-result: 1)
+#testOptimize [ "ConstClassCtorArg_2", proof ] (norm-result: 1)
   ∀ (x : Nat) (xs : List Nat), List.foldr Nat.add x (List.map Nat.succ xs) ≥ x ===>
   ∀ (x : Nat) (xs : List Nat), ¬ List.foldr Nat.add x (List.map (λ a => Nat.add 1 a) xs) < x
 
 -- ∀ (x : Nat) (xs : List Nat),
 --  List.foldr Nat.add x (List.map (Nat.add 1) xs) = List.foldr Nat.add x (List.map Nat.succ xs) ===> True
-#testOptimize [ "ConstClassCtorArg_3" ]
+#testOptimize [ "ConstClassCtorArg_3", proof ]
   ∀ (x : Nat) (xs : List Nat),
      List.foldr Nat.add x (List.map (Nat.add 1) xs) = List.foldr Nat.add x (List.map Nat.succ xs) ===> True
 
 
 -- ∀ (x : Int) (xs : List Nat), List.foldr Int.add x (List.map Int.negSucc xs) ≥ x ===>
 -- ∀ (x : Int) (xs : List Nat), ¬ List.foldr Int.add x (List.map (λ a => Int.neg (Int.ofNat (Nat.add 1 a))) xs) < x
-#testOptimize [ "ConstClassCtorArg_4" ] (norm-result: 1)
+#testOptimize [ "ConstClassCtorArg_4", proof ] (norm-result: 1)
   ∀ (x : Int) (xs : List Nat), List.foldr Int.add x (List.map Int.negSucc xs) ≥ x ===>
   ∀ (x : Int) (xs : List Nat),
      ¬ List.foldr Int.add x (List.map (λ a => Int.neg (Int.ofNat (Nat.add 1 a))) xs) < x
@@ -374,7 +374,7 @@ def intMapper [IntClass] (x : Int) : Nat := IntClass.map x
 -- ∀ (x : Int) (xs : List Nat),
 -- List.foldr Int.add x (List.map (Int.neg ∘ Int.ofNat ∘ Nat.add 1) xs) =
 -- List.foldr Int.add x (List.map Int.negSucc xs) ===> True
-#testOptimize [ "ConstClassCtorArg_4" ]
+#testOptimize [ "ConstClassCtorArg_4", proof ]
   ∀ (x : Int) (xs : List Nat),
     List.foldr Int.add x (List.map (Int.neg ∘ Int.ofNat ∘ Nat.add 1) xs) =
     List.foldr Int.add x (List.map Int.negSucc xs) ===> True
@@ -407,12 +407,12 @@ def mapOptionDefault (x : Nat) (y : Option Nat) : Nat :=
 
 /-! Test cases to ensure that partially applied functions passed as arguments are properly handled. -/
 
--- ∀ (x : Bool) (xs : List Bool), x = true → List.all xs id → List.all (List.map (and x) xs) id ===>
+-- ∀ (x : Bool) (xs : List Bool), x → List.all xs id → List.all (List.map (and x) xs) id ===>
 -- ∀ (x : Bool) (xs : List Bool),
 --   true = x →
 --   true = List.all xs (λ a => a) →
---   true = List.all (List.map (λ b => and x b) xs) (λ a => a)
-#testOptimize [ "ConstPartialFunArg_1" ]
+--   true = List.all (List.map (λ b => b) xs) (λ a => a)
+#testOptimize [ "ConstPartialFunArg_1", proof ]
   ∀ (x : Bool) (xs : List Bool), x → List.all xs id → List.all (List.map (and x) xs) id ===>
   ∀ (x : Bool) (xs : List Bool),
     true = x → true = List.all xs (λ a => a) →
@@ -442,11 +442,31 @@ def mapOptionDefault (x : Nat) (y : Option Nat) : Nat :=
 --   List.any xs (λ a => a == x) → ∃ (p : Prop), p ∈ (List.map (Eq x) xs) ∧ p ===>
 -- ∀ (x : Nat) (xs : List Nat),
 --   true = List.any xs (λ a => x == a) → ∃ (p : Prop), p ∧ List.Mem p (List.map (λ a => Eq x a) xs)
-#testOptimize [ "ConstPartialFunArg_4" ]
+#testOptimize [ "ConstPartialFunArg_4", proof ]
     ∀ (x : Nat) (xs : List Nat),
       List.any xs (λ a => a == x) → ∃ (p : Prop), p ∈ (List.map (Eq x) xs) ∧ p ===>
     ∀ (x : Nat) (xs : List Nat),
       true = List.any xs (λ a => x == a) → ∃ (p : Prop), p ∧ List.Mem p (List.map (λ a => Eq x a) xs)
+
+-- ∀ (f : (Nat → Nat) → Prop), f (Nat.add 0) = f id ===> True
+#testOptimize [ "ConstPartialFunArg_5", proof ] ∀ (f : (Nat → Nat) → Prop), f (Nat.add 0) = f id ===> True
+
+class MyOpL (α : Type) where op : α → α → α
+instance : MyOpL Bool := ⟨fun a b => a && b⟩
+
+-- ∀ (α : Type) [MyOpL α] (a : α) (f : (α → α) → Prop) (x : Bool) (g : (Bool → Bool) → Prop),
+--   x → (f (MyOpL.op a) = f (MyOpL.op a)) ∧ g (MyOpL.op x) = g id ===> True
+-- NOTE: Test case for a partial application with a local instance next to a resolved one
+#testOptimize [ "ConstPartialFunArg_6", proof ]
+  ∀ (α : Type) [MyOpL α] (a : α) (f : (α → α) → Prop) (x : Bool) (g : (Bool → Bool) → Prop),
+    x → (f (MyOpL.op a) = f (MyOpL.op a)) ∧ g (MyOpL.op x) = g id ===> True
+
+-- ∀ (α : Type), 0 + 0 = 0 → ∀ [DecidableEq α] (a : α) (xs : List α),
+--   List.any xs (BEq.beq a) = List.any xs (fun b => b == a) ===> True
+-- NOTE: Test case for a partial application whose instance binder is renamed by the replay
+#testOptimize [ "ConstPartialFunArg_7", proof ]
+  ∀ (α : Type), 0 + 0 = 0 → ∀ [DecidableEq α] (a : α) (xs : List α),
+    List.any xs (BEq.beq a) = List.any xs (fun b => b == a) ===> True
 
 /-! Test cases to ensure that opaque functions passed as arguments are properly normalized. -/
 
@@ -518,7 +538,7 @@ def boolWapper (f : Nat → Nat → Bool) (x : Nat) (y : Nat) := f x y
   ∀ (x : List Nat) (xs : List (List Nat)), List.any xs (. == x) = List.any xs (List.beq x) ===> True
 
 -- ∀ (c : Bool), (if c then Nat.le else LE.le) = LE.le ===> True
-#testOptimize [ "ConstNormOpaqueFunArg_16" ]
+#testOptimize [ "ConstNormOpaqueFunArg_16", proof ]
   ∀ (c : Bool), (if c then Nat.le else LE.le) = LE.le ===> True
 
 -- ∀ (x y : Int), Int.le x y = (x ≤ y) ===> True
@@ -539,5 +559,15 @@ def boolWapper (f : Nat → Nat → Bool) (x : Nat) (y : Nat) := f x y
 
 -- ∀ (x y : Int), Int.le x y = ¬ (y < x) ===> True
 #testOptimize [ "ConstNormOpaqueFunArg_22", proof ] ∀ (x y : Int), Int.le x y = ¬ (y < x) ===> True
+
+-- Nat.le = (λ x y => ¬ (y < x)) ===> True
+#testOptimize [ "ConstNormOpaqueFunArg_23", proof ] Nat.le = (fun x y => ¬ (y < x)) ===> True
+
+-- (LE.le : Bool → Bool → Prop) = (λ x y => ¬ (y < x)) ===> True
+#testOptimize [ "ConstNormOpaqueFunArg_24", proof ]
+  (LE.le : Bool → Bool → Prop) = (fun x y => ¬ (y < x)) ===> True
+
+-- Int.le = (λ x y => ¬ (y < x)) ===> True
+#testOptimize [ "ConstNormOpaqueFunArg_25", proof ] Int.le = (fun x y => ¬ (y < x)) ===> True
 
 end Test.NormHOF

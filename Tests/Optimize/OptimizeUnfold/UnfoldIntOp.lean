@@ -56,4 +56,14 @@ namespace Tests.UnfoldNatOp
 #testOptimize [ "IntOpNotUnfolded_13", proof ] ∀ (x : Int) (n : Nat), Int.toNat x = n ===> ∀ (x : Int) (n : Nat), n = Int.toNat x
 
 
+/-! Test cases to validate unfolding of an under-applied `Int` operator -/
+
+-- ∀ (f : (Int → Int) → Prop), f (HAdd.hAdd 0) = f id ===> True
+#testOptimize [ "IntOpPartial_1", proof ] ∀ (f : (Int → Int) → Prop), f (HAdd.hAdd 0) = f id ===> True
+
+-- ∀ (f : (Int → Int) → Prop), f (HAdd.hAdd 0) → f (fun x => x) ===> True
+-- Test case to validate an under-applied operator in a hypothesis
+#testOptimize [ "IntOpPartial_2", proof ] ∀ (f : (Int → Int) → Prop), f (HAdd.hAdd 0) → f (fun x => x) ===> True
+
+
 end Tests.UnfoldNatOp

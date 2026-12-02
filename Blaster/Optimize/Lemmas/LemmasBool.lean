@@ -160,4 +160,16 @@ protected theorem nat_beq_eq_beq : Nat.beq = (fun x y : Nat => x == y) :=
   funext fun x => funext fun y =>
     Bool.eq_iff_iff.mpr (Iff.of_eq (Nat.beq_eq.trans (Nat.beq_eq_true_eq x y).symm))
 
+/-! Lemma to validate normalization rule `e1 ≤ e2 ==> ¬ (e2 < e1) (if Type(e1) = Bool)`. -/
+protected theorem bool_le_eq_not_lt (a b : Bool) : (a ≤ b) = (¬ (b < a)) :=
+  propext (by cases a <;> cases b <;> decide)
+
+/-! Lemma to validate normalization rule `LE.le ==> λ x y => ¬ (y < x) (if Type(x) = Bool)`. -/
+protected theorem bool_le_fun_eq : (LE.le : Bool → Bool → Prop) = fun x y => ¬ (y < x) :=
+  funext fun a => funext fun b => Blaster.bool_le_eq_not_lt a b
+
+/-! Lemma to validate simplification rule `e < e ==> False (if Type(e) = Bool)`. -/
+protected theorem bool_lt_self_eq_false (a : Bool) : (a < a) = False :=
+  eq_false (Bool.lt_irrefl a)
+
 end Blaster

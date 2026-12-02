@@ -51,6 +51,10 @@ protected theorem nat_le_eq_not_lt (a b : Nat) : (a ≤ b) = (¬ (b < a)) :=
 /-! Lemma to validate normalization rule `Nat.le ==> ≤`. -/
 protected theorem nat_le_eq_le : Nat.le = (LE.le : Nat → Nat → Prop) := rfl
 
+/-! Lemma to validate normalization rule `LE.le ==> λ x y => ¬ (y < x) (if Type(x) = Nat)`. -/
+protected theorem nat_le_fun_eq : (LE.le : Nat → Nat → Prop) = fun x y => ¬ (y < x) :=
+  funext fun a => funext fun b => Blaster.nat_le_eq_not_lt a b
+
 /-! Lemma to validate normalization rule `¬ (0 < e) ==> 0 = e (if Type(e) = Nat)`. -/
 protected theorem nat_not_zero_lt_eq_zero_eq (a : Nat) : (¬ (0 < a)) = (0 = a) :=
   propext (by omega)
@@ -90,6 +94,12 @@ protected theorem nat_mul_mod_of_mod_eq_zero {a b : Nat} (x : Nat)
     (h : Nat.beq (a % b) 0 = true) : (a * x) % b = 0 := by
   have h' : a % b = 0 := Nat.eq_of_beq_eq_true h
   rw [Nat.mul_mod, h', Nat.zero_mul, Nat.zero_mod]
+
+/-! Lemma to validate simplification rule
+    `List.length (e₁ :: ... :: eₙ :: x) ==> n + List.length x`, `h` holding by `rfl`. -/
+protected theorem list_length_cons_eq {α : Type u} (l x : List α) (n : Nat)
+    (h : l.length = x.length + n) : l.length = Nat.add n x.length :=
+  h.trans (Nat.add_comm _ _)
 
 /-! ## Lemmas validating the `optimizeLT` simplification and normalization rules on `Nat` -/
 

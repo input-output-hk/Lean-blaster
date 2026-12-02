@@ -129,44 +129,15 @@ def substProofStackFVars (steps : Array Blaster.Optimize.ProofStep)
     let from_ := (optBinders[:n].toArray).map mkFVar
     let to_ := (goalFVarIds[:n].toArray).map mkFVar
     let goal : Std.HashSet FVarId := optBinders[:n].foldl (·.insert ·) {}
+    let binders (bs : List Blaster.Optimize.OpenBinder) := bs.filterMap fun b =>
+      if goal.contains b.fvar then none else some { b with type := b.type.replaceFVars from_ to_ }
     steps.map fun s => if !applies s then s else match s with
-      | .rewrite proof symm bs => .rewrite (proof.replaceFVars from_ to_) symm
-          (bs.filterMap fun b =>
-            if goal.contains b.fvar then none else some { b with type := b.type.replaceFVars from_ to_ })
+      | .rewrite proof symm bs => .rewrite (proof.replaceFVars from_ to_) symm (binders bs)
       | .exact proof => .exact (proof.replaceFVars from_ to_)
-      | s@(.unfold _) => s
-
-/-- Whether the COI rule of `optimizeForall` eliminates each binder of `vs`, `body` being the body
-    under them, deciding from the last binder to the first as the optimizer does: neither `body`
-    nor the type of a later binder that stays mentions it, and `isSortOrInhabited` accepts its
-    type with only the earlier binders of `vs` in scope. The binders of the other side, `others`,
-    leave the context too, with their instances, as the types of `vs` do not mention them.
-    The optimizer checks the optimized body instead, so a binder that only a part it drops
-    mentions is eliminated there but not here. -/
-private def coiEliminated (vs : Array Expr) (body : Expr) (others : Array Expr) :
-    MetaM (Array Bool) := do
-  let lctx ← getLCtx
-  -- the binders of `vs` from `scope` on are already out of `lctx`, and `others` once one is
-  let rec go (i scope : Nat) (lctx : LocalContext) (localInsts : LocalInstances)
-      (later : CollectFVars.State) (elim : Array Bool) : MetaM (Array Bool) := do
-    match i with
-    | 0 => return elim
-    | i + 1 =>
-      let v := vs[i]!.fvarId!
-      let t := (lctx.get! v).type
-      if body.containsFVar v || later.fvarSet.contains v then
-        go i scope lctx localInsts (collectFVars later t) elim
-      else
-        let out := if scope == vs.size then vs.extract i scope ++ others else vs.extract i scope
-        let lctx := out.foldl (fun l x => l.erase x.fvarId!) lctx
-        let localInsts := localInsts.filter fun l => !out.contains l.fvar
-        -- read only, so a fresh optimizer environment does, given the local context as
-        -- `Optimize.main` gives it, since the optimizer infers types in that context
-        let e ← withLCtx lctx localInsts do
-          (do updateLocalContext (← mkLocalContext); isSortOrInhabited t : TranslateEnvT Bool).run'
-            default
-        go i i lctx localInsts (if e then later else collectFVars later t) (elim.set! i e)
-  go vs.size vs.size lctx (← getLocalInstances) {} (Array.replicate vs.size false)
+      | .resolve f ps n bs => .resolve f (ps.map (·.replaceFVars from_ to_)) n (binders bs)
+      | .eta f ps n bs =>
+        .eta (f.replaceFVars from_ to_) (ps.map (·.replaceFVars from_ to_)) n (binders bs)
+      | s => s
 
 /-- The binders of `ys` that `idx` matches, and the binders of `xs` they stand for. -/
 private def matchedPairs (xs ys : Array Expr) (idx : Array (Option Nat)) :
@@ -179,31 +150,13 @@ private def matchedPairs (xs ys : Array Expr) (idx : Array (Option Nat)) :
       t := t.push xs[i]!
   return (f, t)
 
-/-- The index of the binder of `xs` that each binder of `ys` stands for, given the binders
-    `coiEliminated` eliminates on each side, `xElim` and `yElim`, or `none` when a kept `y` has
-    no counterpart.
-    The binders that survive optimization keep their order, so the candidates of a kept `y` are
-    the kept `xs` after the previous match. A hypothesis or an unused binder of an empty type is
-    kept, so it stays a candidate. The candidates of an eliminated `y` are all the `xs` after
-    the previous match, and without one it stands for no binder. Nothing uses it, so matching
-    it leaves the replayed equation as is, and only holds its position for the next `ys`.
-    A binder keeps its name, so `y` stands for one of the candidates with its name, when some
-    have it. When the `ys` from `y` on carry that name as many times as these candidates, `y` is
-    the first of them, as binders keep their order. Otherwise the name does not tell which one,
-    e.g. the name every anonymous `→` binder gets: with fewer such `ys` some of these candidates
-    were eliminated, with more some of these `ys` stand for no candidate. Then `y` is the first of
-    them whose type is its type, given the previous matches, so when one of them was eliminated
-    and the kept ones were rewritten to other types, `y` has no match, as the stack does not tell
-    which binder a step dropped.
-    Without a candidate with its name, `y` is the first candidate whose type is its type.
-    The type covers a renamed binder and an anonymous instance binder, whose name has fresh
-    macro scopes in each elaboration.
-    `coiEliminated` sees the body before optimization, so an `x` that only a dropped part
-    mentions stays a candidate, and a renamed `y` can match it, which leaves a gap.
-    No test locks the order rule for same-named binders, as the only known goal where it
-    changes the outcome needs the COI rule to eliminate a binder whose type may be empty, which
-    is unsound: `isSortOrInhabited` accepts such types, e.g. a type variable, or an indexed
-    family whose only nullary constructor has another index. -/
+/-- Return the index of the binder of `xs` that each binder `y` of `ys` stands for, given the
+    binders eliminated by the COI rule on each side (`xElim` and `yElim`).
+    Its candidates are the `xs` after the previous match (only the kept ones when `y` is kept).
+    `y` is matched with:
+     - the first candidate with its name, when the `ys` from `y` on carry that name as many times;
+     - otherwise the first candidate with its type, among those with its name if any.
+    An eliminated `y` without a match gets `none`. Return `none` when a kept `y` has no match. -/
 def matchBinders (ys xs : Array Expr) (xElim yElim : Array Bool) :
     MetaM (Option (Array (Option Nat))) := do
   let mut idx := #[]
@@ -369,31 +322,44 @@ private structure BinderStep where
   outside : Bool := false
   deriving Inhabited
 
-/-- The step `p`, pushed below `bs` (innermost first), closed over those the replay does not
-    introduce. `outside` when there are none, or when `p` is an instance free of them, which
-    `kabstract` finds anywhere. `none` when the replay cannot map an fvar of `p`. -/
-private def closeOverBinders (p : Expr) (symm : Bool) (bs : List Blaster.Optimize.OpenBinder) :
-    MetaM (Option BinderStep) := do
+/-- Given `ps` pushed below the binders `bs` (innermost first), return:
+     - `ps` closed over the binders of `bs` not introduced by the replay that they mention,
+       directly or through the type of another binder (outermost first);
+     - the position of each of these binders among those of `bs` not introduced by the replay
+       (innermost first).
+    Return `none` when the replay cannot map an fvar of `ps` or of a binder type. -/
+private def closeAllOverBinders (ps : Array Expr) (bs : List Blaster.Optimize.OpenBinder) :
+    MetaM (Option (Array Expr × Array Nat)) := do
   let lctx ← getLCtx
   let bs := bs.filter (!lctx.contains ·.fvar)
   -- an fvar in neither the context nor `bs`
-  if p.hasAnyFVar (fun f => !lctx.contains f && !bs.any (·.fvar == f)) then return none
-  let outside : BinderStep := { thm := p, symm, depth := #[], outside := true }
-  if bs.isEmpty then return some outside
-  -- a lemma left to unify is applied below binders
-  unless p.hasAnyFVar (fun f => bs.any (·.fvar == f)) do
-    unless (← whnfR (← inferType p)).isForall do return some outside
-  -- the binders `p` mentions, and those their types mention, which are outer ones
-  let mut need : Std.HashSet FVarId := (collectFVars {} p).fvarIds.foldl (·.insert ·) {}
+  if ps.any (·.hasAnyFVar (fun f => !lctx.contains f && !bs.any (·.fvar == f))) then return none
+  if bs.isEmpty then return some (ps, #[])
+  let mut need : Std.HashSet FVarId :=
+    ps.foldl (fun s p => (collectFVars {} p).fvarIds.foldl (·.insert ·) s) {}
   for b in bs do
     if need.contains b.fvar then
       need := (collectFVars {} b.type).fvarIds.foldl (·.insert ·) need
   let xs := (bs.filter (need.contains ·.fvar)).reverse
   let lctx' := xs.foldl (fun l b => l.mkLocalDecl b.fvar `x b.type) lctx
-  let thm ← withLCtx lctx' (← getLocalInstances) do mkLambdaFVars (xs.map (mkFVar ·.fvar)).toArray p
+  let thms ← withLCtx lctx' (← getLocalInstances) do
+    ps.mapM (mkLambdaFVars (xs.map (mkFVar ·.fvar)).toArray)
   -- the type of a binder may mention one that was not recorded
-  if thm.hasAnyFVar (!lctx.contains ·) then return none
-  return some { thm, symm, depth := xs.toArray.map fun b => bs.findIdx (·.fvar == b.fvar) }
+  if thms.any (·.hasAnyFVar (!lctx.contains ·)) then return none
+  return some (thms, xs.toArray.map fun b => bs.findIdx (·.fvar == b.fvar))
+
+/-- The step `p`, pushed below `bs` (innermost first), closed over those the replay does not
+    introduce. `outside` when there are none, or when `p` is an instance free of them, which
+    `kabstract` finds anywhere. `none` when the replay cannot map an fvar of `p`. -/
+private def closeOverBinders (p : Expr) (symm : Bool) (bs : List Blaster.Optimize.OpenBinder) :
+    MetaM (Option BinderStep) := do
+  let some (thms, depth) ← closeAllOverBinders #[p] bs | return none
+  if depth.isEmpty then
+    -- a lemma left to unify is applied below binders
+    let lctx ← getLCtx
+    if bs.all (lctx.contains ·.fvar) || !(← whnfR (← inferType p)).isForall then
+      return some { thm := p, symm, depth := #[], outside := true }
+  return some { thm := thms[0]!, symm, depth }
 
 /-- The key of a step below binders: the head and arity of the side it rewrites, `none` when one of
     its binders heads it, and `none` outside when its type is not an equation. -/
@@ -658,20 +624,236 @@ structure ReplayedBinder where
   eq? : Option Expr
   deriving Inhabited
 
+/-- Type of the key of a `.resolve` or `.eta` step, matched by the replay against each application
+    of its function. It holds what the optimizer's decision reads: the class parameters, the
+    instance and the number of arguments.
+    NOTE: a local `[LawfulBEq _]` instance the decision may also read is not part of the key,
+    so an application kept under it may still be resolved (reconstruction gap). -/
+private structure ResolveKey where
+  /-- class parameters and instance (for `.eta`, after the leading arguments of the head, if any),
+      closed over `binders` binders -/
+  params : Array Expr
+  /-- number of binders `params` are closed over -/
+  binders : Nat
+  /-- number of arguments of the application -/
+  arity : Nat
+  deriving Inhabited, BEq
+
+/-- Return the key of a `.resolve` or `.eta` step with parameters `ps`, pushed below `bs`
+    (innermost first), for an application with `arity` arguments.
+    Return `none` when `ps` contains an fvar the replay cannot map or an optimizer metavariable,
+    i.e., the step matches no application.
+    Assume that the current local context is the one of the goal. -/
+private def closeResolveKey (ps : Array Expr) (arity : Nat)
+    (bs : List Blaster.Optimize.OpenBinder) : MetaM (Option ResolveKey) := do
+  let some (cs, depth) ← closeAllOverBinders ps bs | return none
+  if cs.any (·.hasMVar) then return none
+  return some { params := cs, binders := depth.size, arity }
+
+/-- Return `true` only when the application `x` matches the key `k`, i.e.:
+     - `x` has `k.arity` arguments;
+     - the first arguments of `x` are defeq to `k.params` (reducible and instances transparency);
+     - each binder of `k` is left unassigned or is matched by an fvar not in `lctx`.
+-/
+private def resolveArgsMatch (lctx : LocalContext) (k : ResolveKey) (x : Expr) : MetaM Bool := do
+  if x.getAppNumArgs != k.arity then return false
+  withNewMCtxDepth do
+    let some p₀ := k.params[0]? | return true
+    let (ms, _, _) ← lambdaMetaTelescope p₀ (some k.binders)
+    for h : i in [:k.params.size] do
+      let a := x.getArg! i
+      let p := k.params[i].beta ms
+      unless a == p do
+        unless ← withReducibleAndInstances (isDefEq a p) do return false
+    ms.allM fun m => do
+      let v ← instantiateMVars m
+      return v.isMVar || (v.isFVar && !lctx.contains v.fvarId!)
+
+/-- Type to index the keys of the `.resolve` and `.eta` steps of a step list:
+     - `keys[i]` is the key of the `i`-th step (`none` for any other step);
+     - `byFun` holds the distinct keys of the `.resolve` steps for each function. -/
+private structure ResolveIndex where
+  keys : Array (Option ResolveKey) := #[]
+  byFun : Std.HashMap Name (Array ResolveKey) := {}
+
+/-- Return `steps` with their `ResolveIndex`.
+    When `keepFirst` is set, the following steps are dropped:
+     - a `.resolve` step with the key of an earlier one;
+     - an `.eta` step with the head and key of an earlier one.
+    Otherwise every step is kept, to preserve the step indices. -/
+private def indexResolveSteps (steps : Array Blaster.Optimize.ProofStep) (keepFirst := false) :
+    MetaM (Array Blaster.Optimize.ProofStep × ResolveIndex) := do
+  let mut idx : ResolveIndex := {}
+  let mut kept := #[]
+  -- keys of the `.eta` steps for each head
+  let mut etas : Std.HashMap Expr (Array ResolveKey) := {}
+  -- `true` when `key?` is already in `ks`, and `ks` extended with `key?`
+  let note (ks : Array ResolveKey) (key? : Option ResolveKey) : Bool × Array ResolveKey :=
+    match key? with
+    | some k => if ks.contains k then (true, ks) else (false, ks.push k)
+    | none => (false, ks)
+  for s in steps do
+    match s with
+    | .eta f ps n bs =>
+      let key? ← closeResolveKey ps n bs
+      let (seen, ks) := note (etas.getD f #[]) key?
+      if seen && keepFirst then continue
+      etas := etas.insert f ks
+      idx := { idx with keys := idx.keys.push key? }
+      kept := kept.push s
+    | .resolve f ps n bs =>
+      let key? ← closeResolveKey ps n bs
+      let (seen, ks) := note (idx.byFun.getD f #[]) key?
+      if seen && keepFirst then continue
+      idx := { idx with byFun := idx.byFun.insert f ks, keys := idx.keys.push key? }
+      kept := kept.push s
+    | _ =>
+      idx := { idx with keys := idx.keys.push none }
+      kept := kept.push s
+  return (kept, idx)
+
+/-- Type to cache the instance resolutions performed during the replay. -/
+private structure ResolveCache where
+  /-- result of `unfoldProjInst?` for each class function applied to its class parameters and
+      instance -/
+  fns : Std.HashMap Expr (Option Expr) := {}
+  /-- resolution of each application (`none` when left unchanged) -/
+  apps : Std.HashMap Expr (Option Expr) := {}
+
+/-- Return the resolution of the application `x` matched by a step of `index`, where `k` is the
+    number of arguments read by `unfoldProjInst?` (the instance being the last one).
+    The result is resolved again while a step of `index` matches it and no application repeats.
+    `lctx` is the local context of the goal and `resolved` caches the `unfoldProjInst?` results. -/
+private def resolveApp (resolved : IO.Ref ResolveCache) (index : ResolveIndex)
+    (lctx : LocalContext) (x : Expr) (k : Nat) : MetaM Expr := do
+  let unfold (x : Expr) (k : Nat) : MetaM (Option Expr) := do
+    let fn := x.getBoundedAppFn (x.getAppNumArgs - k)
+    let r? ← match (← resolved.get).fns[fn]? with
+      | some r? => pure r?
+      | none => do
+        let r? ← unfoldProjInst? fn
+        resolved.modify fun c => { c with fns := c.fns.insert fn r? }
+        pure r?
+    return r?.map fun r => (mkAppN r (x.getAppArgs.extract k x.getAppNumArgs)).headBeta
+  -- number of parameters in the key of a step matching `x`
+  let stepMatch? (x : Expr) : MetaM (Option Nat) := do
+    let .const f _ := x.getAppFn | return none
+    for k in index.byFun.getD f #[] do
+      if ← resolveArgsMatch lctx k x then return some k.params.size
+    return none
+  let mut r := x
+  let mut k := k
+  let mut seen : Std.HashSet Expr := {}
+  repeat
+    seen := seen.insert r
+    let some r' ← unfold r k | break
+    r := r'
+    if seen.contains r then break
+    let some k' ← stepMatch? r | break
+    k := k'
+  return r
+
+/-- Return `steps` and their index `idx` without the `.resolve` steps whose key is folded back by
+    `canonicalForm`, i.e., the resolution of the generic application of the key (its function
+    applied to its parameters and to fresh locals up to its arity) has the same canonical form.
+    E.g., `+` on `Int` resolved to `Int.add` is spelled back as `+`.
+    NOTE: each key is decided by resolving with all the keys, while the replay only resolves
+    with the kept ones. -/
+private def dropFoldedResolveSteps (cache : IO.Ref CanonCache) (resolved : IO.Ref ResolveCache)
+    (steps : Array Blaster.Optimize.ProofStep) (idx : ResolveIndex) :
+    MetaM (Array Blaster.Optimize.ProofStep × ResolveIndex) := do
+  let lctx ← getLCtx
+  let folds (f : Name) (k : ResolveKey) : MetaM Bool := withNewMCtxDepth do
+    let some p₀ := k.params[0]? | return false
+    lambdaBoundedTelescope p₀ k.binders fun xs _ => do
+      let ps := k.params.map (·.beta xs)
+      -- universe levels of `f` inferred from its parameters
+      let fc ← mkConstWithFreshMVarLevels f
+      let (ms, _, _) ← forallMetaBoundedTelescope (← inferType fc) ps.size
+      unless ← (ms.zip ps).allM fun (m, p) => isDefEq m p do return false
+      let fp ← instantiateMVars (mkAppN fc ps)
+      if fp.hasMVar then return false
+      forallBoundedTelescope (← inferType fp) (k.arity - ps.size) fun ys _ => do
+        if ps.size + ys.size != k.arity then return false
+        let x := mkAppN fp ys
+        let r ← resolveApp resolved idx lctx x ps.size
+        -- compared in canonical form, as are the target and the hypotheses
+        return r == x || (← canonicalForm cache r) == (← canonicalForm cache x)
+  let mut byFun := idx.byFun
+  for (f, ks) in idx.byFun do
+    let ks' ← ks.filterM fun k => return !(← folds f k)
+    byFun := if ks'.isEmpty then byFun.erase f else byFun.insert f ks'
+  let mut kept := #[]
+  let mut keys := #[]
+  for s in steps, key? in idx.keys do
+    if let (.resolve f .., some k) := (s, key?) then
+      unless (byFun.getD f #[]).contains k do continue
+    kept := kept.push s
+    keys := keys.push key?
+  return (kept, { keys, byFun })
+
+/-- Return `e` after the step `s`, when `s` is one of:
+     - `.unfold n`: delta-expand `n`;
+     - `.resolve`: resolve each application matching the key `key?` with `resolveApp`;
+     - `.eta f`: eta-expand each application of `f` matching the key `key?`.
+    Otherwise `none`.
+    `resolved` caches each resolution.
+    NOTE: the result is expected to be put in canonical form by the caller.
+    NOTE: an eta-expanded application has more arguments than the key, so `.eta` applies only
+    once. -/
+private def unfoldStep? (resolved : IO.Ref ResolveCache) (index : ResolveIndex)
+    (s : Blaster.Optimize.ProofStep) (key? : Option ResolveKey) (e : Expr) :
+    MetaM (Option Expr) := do
+  match s with
+  | .unfold n => return some (← deltaExpand e (· == n))
+  | .resolve f .. =>
+    let some key := key? | return some e
+    let lctx ← getLCtx
+    let resolve (x : Expr) : MetaM (Option Expr) := do
+      if let some x' := (← resolved.get).apps[x]? then return x'
+      let r ← resolveApp resolved index lctx x key.params.size
+      let x' := if r == x then none else some r
+      resolved.modify fun c => { c with apps := c.apps.insert x x' }
+      return x'
+    let changed ← IO.mkRef false
+    let e' ← Meta.transform e (pre := fun x => do
+      unless x.isAppOf f do return .continue
+      unless ← resolveArgsMatch lctx key x do return .continue
+      let some x' ← resolve x | return .continue
+      changed.set true
+      return .continue x')
+    return some (if ← changed.get then e' else e)
+  | .eta f .. =>
+    let some key := key? | return some e
+    let lctx ← getLCtx
+    let changed ← IO.mkRef false
+    -- NOTE: `transform` does not visit a partial application that is the function of a longer one
+    let e' ← Meta.transform e (pre := fun x => do
+      unless x.getAppFn == f do return .continue
+      unless ← resolveArgsMatch lctx key x do return .continue
+      let x' ← forallTelescope (← inferType x) fun ys _ => mkLambdaFVars ys (mkAppN x ys)
+      if x' == x then return .continue
+      changed.set true
+      return .continue x')
+    return some (if ← changed.get then e' else e)
+  | _ => return none
+
 /-- Rewrite the intro'd Prop hypotheses with the recorded steps, so they reach the
     optimizer normal form that hypothesis-driven steps expect. `binders` records how each was
     left so far. With `dependent`, the traversal of every rewrite step rewrites those with a
     position `kabstract` cannot rewrite, as on the target once its rounds stall (see
     `replaySteps`), and not `kabstract`.
     Returns the new goal, the steps and the rewrite steps `all` with the replaced hypothesis fvars
-    renamed, how each binder was left, and whether one is left with a dependent position. -/
+    renamed, the `ResolveIndex` of the steps, how each binder was left, and whether one is left
+    with a dependent position. -/
 private def rewriteHypotheses (goal : MVarId) (steps : Array Blaster.Optimize.ProofStep)
     (all : Array BinderStep) (binders : Array ReplayedBinder) (dependent : Bool)
-    (cache : IO.Ref CanonCache) :
-    MetaM (MVarId × Array Blaster.Optimize.ProofStep × Array BinderStep ×
+    (cache : IO.Ref CanonCache) (resolved : IO.Ref ResolveCache) (rindex : ResolveIndex) :
+    MetaM (MVarId × Array Blaster.Optimize.ProofStep × ResolveIndex × Array BinderStep ×
       Array ReplayedBinder × Bool) := do
   let mut g := goal
   let mut steps := steps
+  let mut rindex := rindex
   let mut all := all
   -- whether a step is below binders, which the traversal applies anywhere
   let below := all.any (!·.outside)
@@ -700,20 +882,22 @@ private def rewriteHypotheses (goal : MVarId) (steps : Array Blaster.Optimize.Pr
     while changed do
       if seen.contains ty then break
       seen := seen.insert ty
-      changed := false
+      let roundStart := ty
       -- index into the current `steps`, whose proofs are renamed after each replacement, and
       -- `steps.size` for the steps below binders, applied together, or every rewrite step
       -- when `dependent`
       for j in [:steps.size + 1] do
         -- as on the target, so that a hypothesis and the target unfold alike
-        if let some (.unfold n) := steps[j]? then
-          let ty' ← deltaExpand ty (· == n)
+        if let some s := steps[j]? then
+          let some ty' ← g.withContext
+              (unfoldStep? resolved rindex s rindex.keys[j]?.join ty)
+            | pure ()
           if ty' != ty then
             let ty' ← g.withContext (canonicalForm cache ty')
-            -- definitional, so the hypothesis keeps its fvar
-            g ← g.replaceLocalDeclDefEq h ty'
-            ty := ty'
-            changed := true
+            if ty' != ty then
+              -- definitional, so the hypothesis keeps its fvar
+              g ← g.replaceLocalDeclDefEq h ty'
+              ty := ty'
         -- a step built from this hypothesis or a later one cannot have normalized it
         let later (p : Expr) := p.hasAnyFVar (hs.extract i hs.size).contains
         let mut rw? : Option (Expr × Expr) := none
@@ -742,14 +926,26 @@ private def rewriteHypotheses (goal : MVarId) (steps : Array Blaster.Optimize.Pr
               | some e => mkApp6 (mkConst ``Eq.trans [1]) (mkSort 0) start.2 ty eNew e eqProof
             -- the replaced hypothesis and every later local got fresh fvars
             let s := res.subst.insert h (mkFVar res.fvarId)
+            let renamed (e : Expr) := e.hasAnyFVar s.contains
+            let rekey := steps.any fun
+              | .resolve _ ps _ bs | .eta _ ps _ bs => ps.any renamed || bs.any (renamed ·.type)
+              | _ => false
             steps := steps.map fun
               | .rewrite proof symm _ => .rewrite (s.apply proof) symm
               | .exact proof => .exact (s.apply proof)
-              | s@(.unfold _) => s
+              | .resolve f ps n bs =>
+                .resolve f (ps.map s.apply) n (bs.map fun b => { b with type := s.apply b.type })
+              | .eta f ps n bs =>
+                .eta (s.apply f) (ps.map s.apply) n
+                  (bs.map fun b => { b with type := s.apply b.type })
+              | s => s
             let old := all
             all := all.map fun b => { b with thm := s.apply b.thm }
             index? ← res.mvarId.withContext (index?.mapM (·.reindex cache old all))
             hs := hs.map fun f => (s.get f).fvarId!
+            -- NOTE: without `keepFirst`, as `j` indexes `steps`
+            if rekey then
+              rindex := (← res.mvarId.withContext (indexResolveSteps steps)).2
             -- the records of the later binders already rewritten follow the renaming
             binders := binders.mapIdx fun k b => if k ≤ i || b.eq?.isNone then b else { b with
               fvar := (s.get b.fvar).fvarId!, type := s.apply b.type
@@ -758,11 +954,12 @@ private def rewriteHypotheses (goal : MVarId) (steps : Array Blaster.Optimize.Pr
             g := res.mvarId
             h := res.fvarId
             ty := eNew
-            changed := true
         catch _ => pure ()
+      -- NOTE: a change is a different canonical form, as for the target
+      changed := ty != roundStart
     binders := binders.set! i { fvar := start.1, type := start.2, final := h, finalType := ty, eq? }
     if !pending then pending ← g.withContext (hasDependentPosition ty)
-  return (g, steps, all, binders, pending)
+  return (g, steps, rindex, all, binders, pending)
 
 /-- Rewrite the hypotheses, then apply the steps to the target until none applies, it is
     reflexive, or a round would start again from a target already seen, those below binders once
@@ -775,14 +972,17 @@ private def rewriteHypotheses (goal : MVarId) (steps : Array Blaster.Optimize.Pr
     step closing the target with one of them finds both alike. With `records`, a target left
     reflexive before it, which the caller closes, still gets them rewritten, for their records. -/
 private def replaySteps (goal : MVarId) (steps : Array Blaster.Optimize.ProofStep)
-    (all : Array BinderStep) (hyps : Array FVarId) (cache : IO.Ref CanonCache) (records : Bool) :
+    (all : Array BinderStep) (hyps : Array FVarId) (cache : IO.Ref CanonCache)
+    (resolved : IO.Ref ResolveCache) (rindex : ResolveIndex) (records : Bool) :
     MetaM (MVarId × Array ReplayedBinder) := do
   let binders ← goal.withContext <| hyps.mapM fun h => do
     let ty ← instantiateMVars (← h.getType)
     return { fvar := h, type := ty, final := h, finalType := ty, eq? := none }
   -- whether a hypothesis waits for the stall, at a position `kabstract` cannot rewrite
-  let (goal, steps, all, binders, pending) ← rewriteHypotheses goal steps all binders false cache
+  let (goal, steps, rindex, all, binders, pending) ←
+    rewriteHypotheses goal steps all binders false cache resolved rindex
   let mut steps := steps
+  let mut rindex := rindex
   let mut all := all
   let mut binders := binders
   /- trace[Optimize.expr] "proofStack ({steps.size} steps):" -/
@@ -817,7 +1017,8 @@ private def replaySteps (goal : MVarId) (steps : Array Blaster.Optimize.ProofSte
     if seen.contains t then break
     seen := seen.insert t
     changed := false
-    for step in steps do
+    for hj : j in [:steps.size] do
+      let step := steps[j]
       if ← reflexive g then break
       match step with
       | .rewrite heq symm _ =>
@@ -828,8 +1029,6 @@ private def replaySteps (goal : MVarId) (steps : Array Blaster.Optimize.ProofSte
           checkHypStep g heq
           -- in the replay spelling, as on the hypotheses
           g ← g.replaceTargetEq (← g.withContext (canonicalForm cache r.eNew)) r.eqProof
-          -- a rewrite between defeq spellings may leave the target as is and must not loop
-          if (← g.getType) != t then changed := true
           /- trace[Optimize.expr] "  applied rewrite → {← g.getType}" -/
         catch _ => pure ()
       | .exact proof =>
@@ -858,18 +1057,22 @@ private def replaySteps (goal : MVarId) (steps : Array Blaster.Optimize.ProofSte
             return (g, binders)
           s.restore
         catch _ => s.restore
-      | .unfold n =>
+      | s =>
         let t ← g.getType
-        let t' ← deltaExpand t (· == n)
-        -- a no-op unfolding is not a change, or the loop would never end
+        let some t' ← g.withContext
+            (unfoldStep? resolved rindex s rindex.keys[j]?.join t)
+          | pure ()
         if t' != t then
           -- the unfolded body is user code, put in the replay spelling
-          g ← g.replaceTargetDefEq (← g.withContext (canonicalForm cache t'))
-          changed := true
+          let t' ← g.withContext (canonicalForm cache t')
+          if t' != t then g ← g.replaceTargetDefEq t'
+    -- NOTE: a change is a different canonical form, otherwise steps undoing each other would loop
+    changed := (← g.getType) != t
     if ← reflexive g then
       -- the hypotheses waiting for the stall are rewritten all the same, for their records
       if records && pending && !stalled then
-        let (g', _, _, binders', _) ← rewriteHypotheses g steps all binders true cache
+        let (g', _, _, _, binders', _) ←
+          rewriteHypotheses g steps all binders true cache resolved rindex
         return (g', binders')
       return (g, binders)
     -- the steps below binders, together in one traversal of the target
@@ -886,7 +1089,8 @@ private def replaySteps (goal : MVarId) (steps : Array Blaster.Optimize.ProofSte
       unless stalled do
         unless pending || (← g.withContext (hasDependentPosition (← g.getType))) do break
         stalled := true
-        let (g', steps', all', binders', _) ← rewriteHypotheses g steps all binders true cache
+        let (g', steps', rindex', all', binders', _) ←
+          rewriteHypotheses g steps all binders true cache resolved rindex
         index? ← g'.withContext (index?.mapM (·.reindex cache all all'))
         if g' != g then
           changed := true
@@ -894,6 +1098,7 @@ private def replaySteps (goal : MVarId) (steps : Array Blaster.Optimize.ProofSte
           seen := {}
         g := g'
         steps := steps'
+        rindex := rindex'
         all := all'
         binders := binders'
       let t ← g.getType
@@ -936,22 +1141,35 @@ def applyProofStack (goal : MVarId) (steps : Array Blaster.Optimize.ProofStep)
     let t' ← canonicalForm cache t
     if t' != t then goal.replaceTargetDefEq t' else pure goal
   let (steps, all) ← goal.withContext do
+    let canonBinders (bs : List Blaster.Optimize.OpenBinder) :=
+      bs.mapM fun b => return { b with type := ← canonicalForm cache b.type }
     let mut plain : Array Blaster.Optimize.ProofStep := #[]
     let mut all := #[]
     for s in steps do
       match s with
       | .rewrite proof symm bs =>
         let proof ← canonicalForm cache proof
-        let bs ← bs.mapM fun b => return { b with type := ← canonicalForm cache b.type }
+        let bs ← canonBinders bs
         let b? ← closeOverBinders proof symm bs
         -- `kabstract` applies a step out of binders, and one the replay cannot map fails there
         -- as before
         unless b?.any (!·.outside) do plain := plain.push (.rewrite proof symm)
         if let some b := b? then all := all.push b
       | .exact proof => plain := plain.push (.exact (← canonicalForm cache proof))
+      | .resolve f ps n bs =>
+        plain := plain.push (.resolve f (← ps.mapM (canonicalForm cache)) n (← canonBinders bs))
+      | .eta f ps n bs =>
+        -- the canonical head may be an operator applied to leading arguments, prepended to `ps`
+        let c ← canonicalForm cache f
+        let ps := c.getAppArgs ++ (← ps.mapM (canonicalForm cache))
+        plain := plain.push (.eta c.getAppFn ps (c.getAppNumArgs + n) (← canonBinders bs))
       | s => plain := plain.push s
     return (plain, all)
-  replaySteps goal steps all hyps cache records
+  let resolved ← IO.mkRef {}
+  let (steps, rindex) ← goal.withContext do
+    let (steps, idx) ← indexResolveSteps steps (keepFirst := true)
+    dropFoldedResolveSteps cache resolved steps idx
+  replaySteps goal steps all hyps cache resolved rindex records
 
 /-- Custom sorry for Blaster to differentiate
     between SMT-verified goals and regular `sorry`.-/
@@ -1032,7 +1250,7 @@ private def stepInstances (steps : Array Blaster.Optimize.ProofStep) : MetaM (Ar
   for s in steps do
     let p ← match s with
       | .rewrite p _ _ | .exact p => pure p
-      | .unfold _ => continue
+      | .unfold _ | .resolve .. | .eta .. => continue
     let .const c _ := p.getAppFn | continue
     let mut ty := (← getConstInfo c).type
     for a in p.getAppArgs do
@@ -1108,7 +1326,7 @@ private def proveForallEq (lhs rhs : Expr) (p q : Nat) (idx : Array (Option Nat)
     -- of `rhs` in order, up to a cached forall or a `False` binder: the fvar of each opened `y`,
     -- `none` for one dropped before it was opened. `others` maps each opened `y` that `idx`
     -- matches to its binder of `lhs`, in the steps `onQ` accepts: the rewrites recorded below the
-    -- last opened `y`, and the steps that record no binder. Mapped, the other steps on `rhs`,
+    -- last opened `y`, and the steps of the other kinds. Mapped, the other steps on `rhs`,
     -- outside the replayed equation, would rewrite the binders of `lhs` too.
     let others := (List.range ys.size).toArray.filterMap fun j => do
       return (← rhsBinders[j]?.join, ← idx[j]!)
@@ -1195,6 +1413,7 @@ not{indentExpr ty}"
 
 /-- Prove `goalType`, a goal the optimizer found valid, from its proof stack, with the goal
     binders the optimizer recorded, `optBinders` and `rhsBinders` (see `goalSpineSide?`).
+    `eliminated` holds the opened binders eliminated by the COI rule.
     `rhsBinders` stand for binders of `rhs` only when `goalType` is the optimizer's input and is
     itself the equation (for `∀ a, A = B` the replay on the whole goal ignores them), so a caller
     that proves another goal, as the gate does with `input = expected`, passes none.
@@ -1204,16 +1423,15 @@ not{indentExpr ty}"
     eliminates, when later. Any other goal, or one where no binder is opened, is proved by the
     replay on the whole goal, whose `refl` closes sides equal up to binder names. A gap reports
     the goal of the path taken.
-    The choice is static and rests on two premises: no rule of the optimizer but COI drops a
+    The choice rests on `eliminated` and on two premises: no rule of the optimizer but COI drops a
     binder that is not a proof, and a binder without a match stands for a binder of `rhs` only
-    when the body of `rhs` unfolds to a forall over one that is not a proof. The stack does not
-    tell which binder a COI step eliminated, as the step names only the type and the body, so a
-    goal out of these premises takes a route that leaves it as a gap.
+    when the body of `rhs` unfolds to a forall over one that is not a proof. A goal out of these
+    premises takes a route that leaves it as a gap.
     A replay that fails, or whose proof depends on `sorryAx`, is a gap, admitted via
     `blasterProven`, or an error when `admit` is false, as in the `#testOptimize` gate. -/
 def proveGoalByProofStack (goalType : Expr) (proofStack : Array Blaster.Optimize.ProofStep)
-    (optBinders rhsBinders : Array (Option FVarId)) (optimizerClosed : Bool) (admit := true) :
-    MetaM Expr := do
+    (optBinders rhsBinders : Array (Option FVarId)) (eliminated : Array FVarId)
+    (optimizerClosed : Bool) (admit := true) : MetaM Expr := do
   -- the optimizer sees the goal without its `let`s, so its binders are found below them
   let goalType ← if (hasLet goalType {}).1 then zetaLets goalType else pure goalType
   -- the numbers of `lhs` and `rhs` binders to open, when the goal is an equation of foralls they
@@ -1229,15 +1447,17 @@ def proveGoalByProofStack (goalType : Expr) (proofStack : Array Blaster.Optimize
     -- the other equations go to the replay on the whole goal, e.g. a binder type with a
     -- rewritten closed subterm
     let insts ← stepInstances proofStack
-    let some (p, q, idx) ← forallTelescope lhs fun xs P =>
+    -- binders recorded as eliminated by the COI rule
+    let recorded (bs : Array (Option FVarId)) (n : Nat) : Array Bool :=
+      (Array.range n).map fun i => bs[i]?.join.any eliminated.contains
+    let some (p, q, idx) ← forallTelescope lhs fun xs _ =>
         forallBoundedTelescope rhs (some k) fun ys Q => do
-          let xElim ← coiEliminated xs P ys
-          let some idx ← matchBinders ys xs xElim (← coiEliminated ys Q xs) | return none
-          -- a binder without a match may be opened when the COI rule eliminates it, as the
-          -- equation then holds whatever its value: `coiEliminated` tells so before optimization,
-          -- and a binder that is not a proof is eliminated after it too, as no other rule drops
-          -- one, unless `Q` hides a binder it may stand for. Any other one stays in the bodies,
-          -- as a rule on the rest of the forall may consume it.
+          let xElim := recorded optBinders xs.size
+          let some idx ← matchBinders ys xs xElim (recorded rhsBinders ys.size)
+            | return none
+          -- a binder without a match is opened only when eliminated by the COI rule, i.e., when
+          -- recorded in `eliminated` or when it is not a proof (unless `Q` hides a binder it may
+          -- stand for). Any other one stays in the bodies.
           let hidesData ← forallTelescopeReducing Q fun zs _ =>
             zs.anyM fun z => return !(← isProof z)
           let stays (i : Nat) : MetaM Bool := do
@@ -1255,9 +1475,18 @@ def proveGoalByProofStack (goalType : Expr) (proofStack : Array Blaster.Optimize
           -- eliminated only opened, a hypothesis that stays included, as a replay of a body with
           -- that binder in it cannot eliminate it. The binders left stay in the bodies, with the
           -- `ys` matched with them.
-          let p := max ((← (List.range xs.size).findM? stays).getD xs.size)
+          -- a binder dropped before being opened (`none` in `optBinders` or `rhsBinders`) stays
+          -- in the bodies, with the binders after it and their matches
+          -- NOTE: the `ys` before `q` only match `xs` before `p`
+          let dropped (bs : Array (Option FVarId)) (n : Nat) :=
+            ((bs.extract 0 n).findIdx? (·.isNone)).getD n
+          let qDropped := dropped rhsBinders ys.size
+          let p := min (dropped optBinders xs.size) <| max
+            ((← (List.range xs.size).findM? stays).getD xs.size)
             ((opened.getLast?.map (· + 1)).getD 0)
-          let q := (idx.findIdx? fun | some i => i ≥ p | none => false).getD ys.size
+          let p := (idx.extract qDropped ys.size).foldl (fun p i => min p (i.getD p)) p
+          let q := min qDropped <|
+            (idx.findIdx? fun | some i => i ≥ p | none => false).getD ys.size
           let Q ← mkForallFVars (ys.extract q ys.size) Q
           let (xs, ys, idx) := (xs.extract 0 p, ys.extract 0 q, idx.extract 0 q)
           return if p > 0 && (← forallEqTransports xs ys Q idx) then some (p, q, idx) else none
@@ -1305,15 +1534,23 @@ def blasterTacticImp : Tactic := fun stx =>
      withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) $ do
        IO.setNumHeartbeats 0
        Translate.main (← goal.getType) (logUndetermined := false) |>.run env
-   let proofStack := finalEnv.proofEnv.proofStack
+   -- the head binders added by `Translate.main` for the local `Prop` axioms are removed
+   -- from the binder records and from the steps
+   -- NOTE: a step using one of them keeps an unmapped fvar (reconstruction gap)
+   let numAxioms :=
+     finalEnv.proofEnv.input.getNumHeadForalls - (← goal.getType).getNumHeadForalls
    let optBinders := finalEnv.proofEnv.optBinders.goal
+   let axiomBinders := (optBinders.extract 0 numAxioms).filterMap id
+   let proofStack := substProofStackFVars finalEnv.proofEnv.proofStack axiomBinders axiomBinders
+   let optBinders := optBinders.extract numAxioms optBinders.size
    let rhsBinders := finalEnv.proofEnv.optBinders.rhs
+   let eliminated := finalEnv.proofEnv.optBinders.eliminated
    match result with
    | .Valid =>
         -- `optExpr == True` ⟹ proved by rewriting (no SMT)
         let optimizerClosed := optExpr.isConstOf ``True
         goal.assign (← proveGoalByProofStack (← goal.getType) proofStack optBinders rhsBinders
-          optimizerClosed)
+          eliminated optimizerClosed)
    | .Falsified cex => throwTacticEx `blaster goal "Goal was falsified (see counterexample above)"
    | .Undetermined =>
         let newGoal ← goal.replaceTargetDefEq optExpr
