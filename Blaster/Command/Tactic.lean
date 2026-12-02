@@ -299,9 +299,9 @@ private def withCanonicalType (cache : IO.Ref CanonCache) (p : Expr) : MetaM Exp
   let ty' ← canonicalForm cache ty
   if ty' == ty then return p else mkExpectedTypeHint p ty'
 
-/-- Whether the kernel accepts a step proof with free variables, since a hypothesis left out of
-    normal form by the replay makes a proof built on it ill-typed. A leftover metavariable also
-    fails. -/
+/-- Return `true` only when the kernel accepts `proof` in the replay's context, e.g., a step proof
+    or a binder value built from the replay's records. Such a term is ill-typed when built on a
+    hypothesis left out of normal form by the replay. A leftover metavariable also fails. -/
 private def wellTypedStep (proof : Expr) : MetaM Bool := do
   unless proof.hasFVar do return true
   return Kernel.check (← getEnv) (← getLCtx) (← instantiateMVars proof) matches .ok _
@@ -311,30 +311,28 @@ private def checkHypStep (g : MVarId) (proof : Expr) : MetaM Unit := do
   unless ← g.withContext (wellTypedStep proof) do throwError "ill-typed proof step"
 
 /-- A rewrite step pushed below binders the replay does not introduce (of a `∃`, a `fun`, a nested
-    `∀`), out of the reach of `kabstract`. `thm` is its proof closed over the binders it mentions,
-    outermost first, and `depth` the position of each among the binders open at the step,
-    innermost first. A step out of binders, which `kabstract` applies, has none, and is
-    `outside`. -/
+    `∀`), out of the reach of `kabstract`. `thm` is its proof closed over the `binders` it
+    mentions (outermost first), instantiated by matching as the arguments of a lemma. A step out
+    of binders, which `kabstract` applies, has none, and is `outside`. -/
 private structure BinderStep where
   thm : Expr
   symm : Bool
-  depth : Array Nat
+  binders : Nat
   outside : Bool := false
   deriving Inhabited
 
 /-- Given `ps` pushed below the binders `bs` (innermost first), return:
      - `ps` closed over the binders of `bs` not introduced by the replay that they mention,
        directly or through the type of another binder (outermost first);
-     - the position of each of these binders among those of `bs` not introduced by the replay
-       (innermost first).
+     - the number of these binders.
     Return `none` when the replay cannot map an fvar of `ps` or of a binder type. -/
 private def closeAllOverBinders (ps : Array Expr) (bs : List Blaster.Optimize.OpenBinder) :
-    MetaM (Option (Array Expr × Array Nat)) := do
+    MetaM (Option (Array Expr × Nat)) := do
   let lctx ← getLCtx
   let bs := bs.filter (!lctx.contains ·.fvar)
   -- an fvar in neither the context nor `bs`
   if ps.any (·.hasAnyFVar (fun f => !lctx.contains f && !bs.any (·.fvar == f))) then return none
-  if bs.isEmpty then return some (ps, #[])
+  if bs.isEmpty then return some (ps, 0)
   let mut need : Std.HashSet FVarId :=
     ps.foldl (fun s p => (collectFVars {} p).fvarIds.foldl (·.insert ·) s) {}
   for b in bs do
@@ -346,20 +344,20 @@ private def closeAllOverBinders (ps : Array Expr) (bs : List Blaster.Optimize.Op
     ps.mapM (mkLambdaFVars (xs.map (mkFVar ·.fvar)).toArray)
   -- the type of a binder may mention one that was not recorded
   if thms.any (·.hasAnyFVar (!lctx.contains ·)) then return none
-  return some (thms, xs.toArray.map fun b => bs.findIdx (·.fvar == b.fvar))
+  return some (thms, xs.length)
 
 /-- The step `p`, pushed below `bs` (innermost first), closed over those the replay does not
     introduce. `outside` when there are none, or when `p` is an instance free of them, which
     `kabstract` finds anywhere. `none` when the replay cannot map an fvar of `p`. -/
 private def closeOverBinders (p : Expr) (symm : Bool) (bs : List Blaster.Optimize.OpenBinder) :
     MetaM (Option BinderStep) := do
-  let some (thms, depth) ← closeAllOverBinders #[p] bs | return none
-  if depth.isEmpty then
+  let some (thms, n) ← closeAllOverBinders #[p] bs | return none
+  if n == 0 then
     -- a lemma left to unify is applied below binders
     let lctx ← getLCtx
     if bs.all (lctx.contains ·.fvar) || !(← whnfR (← inferType p)).isForall then
-      return some { thm := p, symm, depth := #[], outside := true }
-  return some { thm := thms[0]!, symm, depth }
+      return some { thm := p, symm, binders := 0, outside := true }
+  return some { thm := thms[0]!, symm, binders := n }
 
 /-- The key of a step below binders: the head and arity of the side it rewrites, `none` when one of
     its binders heads it, and `none` outside when its type is not an equation. -/
@@ -406,7 +404,7 @@ private def binderStepKey (cache : IO.Ref CanonCache) (b : BinderStep) :
     let (xs, _, ty) ← forallMetaTelescopeReducing ty
     let some (_, l, r) := (← whnfR ty).eq? | return none
     let l := if b.symm then r else l
-    return some <| if xs[:b.depth.size].toArray.contains l.getAppFn then none
+    return some <| if xs[:b.binders].toArray.contains l.getAppFn then none
       else some (l.toHeadIndex, l.headNumArgs)
   return (key, ty)
 
@@ -428,6 +426,84 @@ private def BinderIndex.reindex (d : BinderIndex) (cache : IO.Ref CanonCache)
       types := types.set! i t
   return if keys == d.keys then { d with types } else .ofKeys keys types
 
+/-- Return the positions (number of binders before it) of the Prop domains of `ty` that the rest
+    of `ty` does not depend on, when `ty` is the type of a function on proofs.
+    Return `#[]` when `ty` is a Prop. -/
+private partial def proofDomains (ty : Expr) : MetaM (Array Nat) :=
+  go ty 0 #[] false
+where
+  /-- `k` is the number of binders opened, `ks` the positions found, and `proofs` is `true` once
+      a proof binder is met. -/
+  go (ty : Expr) (k : Nat) (ks : Array Nat) (proofs : Bool) : MetaM (Array Nat) := do
+    let .forallE n d β bi := ty | return ks
+    let proof ← isProp d
+    let ks := if proof && !β.hasLooseBVars then ks.push k else ks
+    withLocalDecl n bi d fun y => do
+      let β := β.instantiate1 y
+      -- an implication is a hypothesis, rewritten whole
+      if proof && !proofs && (← isProp β) then return #[]
+      go β (k + 1) ks (proofs || proof)
+
+/-- Return `ty` with its domain after `k` binders replaced by `d`, which may refer to these
+    binders as loose bvars. -/
+private def setDomainAt (ty d : Expr) : Nat → Expr
+  | 0 => ty.updateForallE! d ty.bindingBody!
+  | k + 1 => ty.updateForallE! ty.bindingDomain! (setDomainAt ty.bindingBody! d k)
+
+/-- Return the domain of `ty` after `k` binders as a lambda over these binders. -/
+private def domainFun (ty : Expr) : Nat → Expr
+  | 0 => ty.bindingDomain!
+  | k + 1 => .lam ty.bindingName! ty.bindingDomain! (domainFun ty.bindingBody! k) ty.binderInfo
+
+/-- Given `e : l = r`, with `l` and `r` domains of the function type `ty` after its first `k`
+    binders `ys`, as lambdas over `ys`, return `r ys` and `e ys : l ys = r ys`, with `ys` as loose
+    bvars. -/
+private def domainEqAt (ty : Expr) (k : Nat) (r e : Expr) : MetaM (Expr × Expr) :=
+  forallBoundedTelescope ty k fun ys _ => do
+    let h ← ys.foldlM mkCongrFun e
+    return ((r.beta ys).abstract ys, h.abstract ys)
+
+/-- Given `f : src` with `src := (ys : αs) → P ys → β` (`k` the number of `ys`), return
+    `fun ys (x : Q ys) => f ys (cast x)`, from `h ys : P ys = Q ys` (`h ys : Q ys = P ys` with
+    `symm`). `Q` and `h` have `ys` as loose bvars. -/
+private def castFunDomain (f src : Expr) (k : Nat) (Q h : Expr) (symm := false) : MetaM Expr :=
+  forallBoundedTelescope src k fun ys rest => do
+    -- `whnf`, as the type of an applied cast is a redex
+    let .forallE n p _ _ ← whnf rest
+      | throwError "blaster: not a function on a proof after {k} binders{indentExpr src}"
+    let (q, h) := (Q.instantiateRev ys, h.instantiateRev ys)
+    withLocalDeclD n q fun x => do
+      let arg := if symm then mkApp4 (mkConst ``Eq.mp [levelZero]) q p h x
+        else mkApp4 (mkConst ``Eq.mpr [levelZero]) p q h x
+      mkLambdaFVars (ys.push x) (mkApp (f.beta ys) arg)
+
+/-- Given `e := ∀ f : (ys : αs) → P ys → β, b` (`k` the number of `ys`) and `h : P = Q`, with `Q`
+    and `h` having `ys` as loose bvars, return `some (e', pf, toOld)` such that:
+     - `e'` is `e` with `P` replaced by `Q` in the type of `f` only, and `f` replaced in `b` by
+       `toOld` applied to the new binder;
+     - `pf : e = e'`;
+     - `toOld` casts a function on proofs of `Q` back to a function on proofs of `P`.
+    Otherwise `none`. -/
+private def moveFunDomain (e : Expr) (k : Nat) (Q h : Expr) :
+    MetaM (Option (Expr × Expr × Expr)) := do
+  let .forallE n d b bi := e | return none
+  -- new type of `f`, and old domain `P`
+  let some (dNew, P) ← forallBoundedTelescope d k fun ys rest => do
+      let .forallE pn p β pbi := rest | return none
+      return some (← mkForallFVars ys (.forallE pn (Q.instantiateRev ys) β pbi), p.abstract ys)
+    | return none
+  -- the closed casts between functions of the two types
+  let cast (src Q : Expr) (symm : Bool) : MetaM Expr := withLocalDecl n bi src fun f => do
+    mkLambdaFVars #[f] (← castFunDomain f src k Q h symm)
+  let toOld ← cast dNew P true
+  let toNew ← cast d Q false
+  let eNew ← withLocalDecl n bi dNew fun g => do
+    mkForallFVars #[g] (b.instantiateBetaRevRange 0 1 #[toOld.beta #[g]])
+  let fwd := mkLambda `H .default e (mkLambda n bi dNew (mkApp (mkBVar 1) (mkApp toOld (mkBVar 0))))
+  let bwd := mkLambda `H .default eNew (mkLambda n bi d (mkApp (mkBVar 1) (mkApp toNew (mkBVar 0))))
+  let pf := mkApp3 (mkConst ``propext) e eNew (mkApp4 (mkConst ``Iff.intro) e eNew fwd bwd)
+  return some (eNew, ← mkExpectedTypeHint pf (← mkEq e eNew), toOld)
+
 /-- The traversal of `rewriteBelowBinders`: no lemma or simproc of its own, and an arrow's
     premise is a local, for the premises of the steps. -/
 private def binderPassConfig : Simp.Config :=
@@ -437,15 +513,13 @@ private def binderPassConfig : Simp.Config :=
     implicitDefEqProofs := false, index := false }
 
 /-- Rewrite `e` with the steps `bs`, in one traversal. At a subterm the steps that match apply
-    in stack order, each once, as in a round of the replay. A binder of a step is the one entered
-    at its depth, a premise a hypothesis or an instance. Only steps `allowed` apply. With
+    in stack order, each once, as in a round of the replay. The binders of a step are found by
+    matching it, a premise is a hypothesis or an instance. Only steps `allowed` apply. With
     `dependent`, the traversal also rewrites the condition of a `dite'` (see `condition`).
     Returns `e'` and a proof of `e = e'`, `none` when no step applies. -/
 private def rewriteBelowBinders (e : Expr) (bs : Array BinderStep) (index : BinderIndex)
     (allowed : Nat → Bool) (dependent := false) : MetaM (Option (Expr × Expr)) := do
-  let lctx0 ← getLCtx
-  let (r, _) ← Simp.main e (← Simp.mkContext binderPassConfig)
-    (methods := { pre := pre lctx0, post := post lctx0 })
+  let (r, _) ← Simp.main e (← Simp.mkContext binderPassConfig) (methods := { pre, post })
   return r.proof?.map (r.expr, ·)
 where
   /-- The condition of the `dite'` that `e` applies, which the traversal leaves alone since the
@@ -466,8 +540,7 @@ where
     let pf ← extra.foldlM (init := pf) fun p a => mkCongrFun p a
     return some { expr := eNew, proof? := ← mkExpectedTypeHint pf (← mkEq e eNew) }
   /-- An arrow whose domain or body is not a Prop, which `simpArrow` traverses without entering
-      its binder, rewritten with the binder entered, so that the binders entered are the binders
-      open at the steps (see `BinderStep`). -/
+      its binder, rewritten with the binder entered, to make it a premise of the steps below. -/
   arrow (e : Expr) : SimpM (Option Simp.Result) := do
     let .forallE n d b bi := e | return none
     if b.hasLooseBVars then return none
@@ -479,21 +552,20 @@ where
       let some h := rb.proof? | return some r
       let eNew ← mkForallFVars #[x] rb.expr
       return some (← r.mkEqTrans { expr := eNew, proof? := ← mkAppM ``pi_congr #[← mkLambdaFVars #[x] h] })
-  /-- The binders the traversal entered, innermost first, with their types. -/
-  entered (lctx0 : LocalContext) : MetaM (Array (Expr × Expr)) :=
-    return ((← getLCtx).foldl (init := #[]) fun a d =>
-      if lctx0.contains d.fvarId then a else a.push (mkFVar d.fvarId, d.type)).reverse
   /-- A binder domain with a step instance, which the traversal leaves alone, is rewritten first,
       as `rewrite` does, since the steps below were pushed after it. A `∀` is rewritten whole, a
-      `fun` with its application, as its own type changes with its domain. -/
-  pre (lctx0 : LocalContext) (e : Expr) : SimpM Simp.Step := do
+      `fun` with its application, as its own type changes with its domain.
+      The domains of a function on proofs are rewritten alone. -/
+  pre (e : Expr) : SimpM Simp.Step := do
     -- not visited again, so that steps undoing each other at the condition stop
     if let some r ← condition e then return .continue r
     -- the steps on the arrow itself apply here, as `post` would
     if let some r ← arrow e then
-      return .done <| ← match ← post lctx0 r.expr with
+      return .done <| ← match ← post r.expr with
         | .visit r' | .continue (some r') => r.mkEqTrans r'
         | _ => pure r
+    -- not visited again either
+    if let some r ← domain e then return .continue r
     let ds ← match e with
       | .forallE _ d b _ => pure (if b.hasLooseBVars && !(← isProp d) then #[d] else #[])
       | .app .. => pure (e.getAppArgs.filterMap fun | .lam _ d _ _ => some d | _ => none)
@@ -505,11 +577,12 @@ where
     let found := (← subs.get).foldl (init := #[]) fun a x =>
       a ++ ((index.candidates x).filter allowed).map (·, x)
     if found.isEmpty then return .continue
-    let entered ← entered lctx0
     -- the motive depends on the instance only, not on the step
     let mut motives : Std.HashMap Expr (Option (Expr × Expr)) := {}
     for (i, x) in found.qsort (·.1 < ·.1) do
-      let some r ← apply entered i x | continue
+      -- skip an instance without a motive
+      if motives[x]? matches some none then continue
+      let some r ← apply i x | continue
       let some pf := r.proof? | continue
       let m ← match motives[x]? with
         | some m => pure m
@@ -529,67 +602,106 @@ where
     -- an equation between the two sides needs a type the instance does not change
     if (← inferType motive).bindingBody!.hasLooseBVars then return none
     return some (eAbst, motive)
-  post (lctx0 : LocalContext) (e : Expr) : SimpM Simp.Step := do
+  /-- When `e` is a `∀` over a function on proofs, return `e` with each of its domains rewritten
+      alone, the steps applied in stack order, each at most once per domain.
+      Otherwise `none`.
+      NOTE: `pre` does not visit the result again, to stop steps undoing each other. -/
+  domain (e : Expr) : SimpM (Option Simp.Result) := do
+    let .forallE _ d _ _ := e | return none
+    let mut r : Simp.Result := { expr := e }
+    for k in ← proofDomains d do
+      let mut next := 0
+      repeat
+        let some (i, eNew, pf) ← domainStep r.expr k next | break
+        r ← r.mkEqTrans { expr := eNew, proof? := pf }
+        next := i + 1
+    return if r.proof?.isSome then some r else none
+  /-- Return the first step from `next` on, in stack order, rewriting an instance in the domain
+      after `k` binders of the function bound by `e`, with `e` rewritten and a proof of the
+      equation. -/
+  domainStep (e : Expr) (k next : Nat) : MetaM (Option (Nat × Expr × Expr)) := do
+    let some (i, Q, h) ← forallBoundedTelescope e.bindingDomain! k fun ys rest => do
+        let p := rest.bindingDomain!
+        let subs ← IO.mkRef (#[] : Array Expr)
+        p.forEach fun x => unless x.hasLooseBVars do subs.modify (·.push x)
+        let found := (← subs.get).foldl (init := #[]) fun a x =>
+          a ++ ((index.candidates x).filter fun i => i ≥ next && allowed i).map (·, x)
+        for (i, x) in found.qsort (·.1 < ·.1) do
+          let some r ← apply i x | continue
+          let some pf := r.proof? | continue
+          let pAbst ← kabstract p x
+          let motive := mkLambda `x .default (← inferType x) pAbst
+          unless ← isTypeCorrect motive do continue
+          return some (i, (pAbst.instantiate1 r.expr).abstract ys,
+            (← mkCongrArg motive pf).abstract ys)
+        return none
+      | return none
+    let some (eNew, pf, _) ← moveFunDomain e k Q h | return none
+    return some (i, eNew, pf)
+  post (e : Expr) : SimpM Simp.Step := do
     unless (index.prefixCandidates e).any (allowed ·.1) do return .continue
-    let entered ← entered lctx0
     let mut r : Simp.Result := { expr := e }
     let mut next := 0
     repeat
-      let some (i, r') ← firstStep entered r.expr next | break
+      let some (i, r') ← firstStep r.expr next | break
       r ← r.mkEqTrans r'
       next := i + 1
     return if r.proof?.isSome then .visit r else .continue
   /-- The first step from `next` on, in stack order, that rewrites `e` or a prefix of its
       application, and its result. -/
-  firstStep (entered : Array (Expr × Expr)) (e : Expr) (next : Nat) :
+  firstStep (e : Expr) (next : Nat) :
       MetaM (Option (Nat × Simp.Result)) := do
     let n := e.headNumArgs
     for (i, k) in (index.prefixCandidates e).filter fun (i, _) => i ≥ next && allowed i do
-      let some r ← apply entered i (e.getBoundedAppFn (n - k)) | continue
+      let some r ← apply i (e.getBoundedAppFn (n - k)) | continue
       if k == n then return some (i, r)
       let some pf := r.proof? | continue
       let args := e.getAppArgs.extract k n
       let pf ← args.foldlM (init := pf) mkCongrFun
       return some (i, { expr := mkAppN r.expr args, proof? := pf })
     return none
-  apply (entered : Array (Expr × Expr)) (i : Nat) (e : Expr) : MetaM (Option Simp.Result) := do
+  apply (i : Nat) (e : Expr) : MetaM (Option Simp.Result) := do
     let s := bs[i]!
-    -- each binder of the step is the binder entered at its depth, of its type
-    unless s.depth.all (· < entered.size) do return none
-    let es := s.depth.map (entered[·]!)
-    let vs := es.map (·.1)
-    let some (rest, differ) := pin index.types[i]! es vs | return none
     let saved ← saveState
-    for (d, t) in differ do
-      unless ← isDefEq d t do
-        saved.restore
-        return none
-    let (xs, bis, ty) ← forallMetaTelescopeReducing rest
+    -- the binders of the step are instantiated by matching, as the arguments of its lemma
+    let (xs, bis, ty) ← forallMetaTelescopeReducing index.types[i]!
     let some (_, l, r) := (← whnfR ty).eq? | do saved.restore; return none
     let (l, r) := if s.symm then (r, l) else (l, r)
+    let binders := xs.extract 0 s.binders
     -- at the transparency of `rewrite` in the replay
-    if ← withReducible (isDefEq l e) <&&> premises xs bis then
-      let pf ← instantiateMVars (mkAppN (s.thm.beta vs) xs)
+    if ← withReducible (isDefEq l e) <&&> nested binders (fixed := true) <&&> premises xs bis <&&>
+        nested binders then
+      let pf ← instantiateMVars (s.thm.beta xs)
       -- a step left with a metavariable or ill-typed is not applied
-      if !pf.hasMVar && (← wellTypedStep pf) then
+      if ← pure !pf.hasMVar <&&> wellTypedStep pf then
         return some { expr := ← instantiateMVars r, proof? := ← if s.symm then mkEqSymm pf else pure pf }
     saved.restore
     return none
-  /-- `ty` instantiated with the binders `vs`, and each binder type of `ty` paired with the type
-      in `es` of its binder when the two differ syntactically. -/
-  pin (ty : Expr) (es : Array (Expr × Expr)) (vs : Array Expr) :
-      Option (Expr × Array (Expr × Expr)) := Id.run do
-    let mut rest := ty
-    let mut differ := #[]
-    for h : k in [:es.size] do
-      let .forallE _ d b _ := rest | return none
-      let d := d.instantiateRevRange 0 k vs
-      if d != es[k].2 then differ := differ.push (d, es[k].2)
-      rest := b
-    return some (rest.instantiateRev vs, differ)
-  /-- The arguments of the step's lemma that matching left open: an instance, or a premise. -/
+  /-- Return `true` only when matching assigned each binder in `xs` that is not a proof to a local
+      of the context, in the order of `xs` (e.g., not to two swapped locals).
+      A local applied to casts of its proof arguments is accepted when `isDefEq` sees through the
+      casts. When `fixed` is set, only the binders whose value and type have no metavariable are
+      checked (a necessary condition, checked before `premises`). -/
+  nested (xs : Array Expr) (fixed := false) : MetaM Bool := do
+    let lctx ← getLCtx
+    let mut last : Option Nat := none
+    for x in xs do
+      let v ← instantiateMVars x
+      if fixed then
+        if v.hasMVar || (← instantiateMVars (← inferType x)).hasMVar then continue
+      if ← isProof x then continue
+      let some d := (← lambdaTelescope v fun _ b => pure b.getAppFn).fvarId?.bind lctx.find?
+        | return false
+      -- NOTE: not `v.isFVar || (← isDefEq ..)`, as the `←` is evaluated before the `||`
+      unless v.isFVar do
+        unless ← isDefEq v d.toExpr do return false
+      if last.any (· ≥ d.index) then return false
+      last := some d.index
+    return true
+  /-- The arguments of the step's lemma that matching left open: an instance, or a premise.
+      NOTE: last first, as a premise fixes the binders its type depends on. -/
   premises (xs : Array Expr) (bis : Array BinderInfo) : MetaM Bool := do
-    for k in [:xs.size] do
+    for k in (List.range xs.size).reverse do
       let x := xs[k]!
       if ← x.mvarId!.isAssigned then continue
       let ty ← instantiateMVars (← inferType x)
@@ -600,16 +712,45 @@ where
       x.mvarId!.assign v
     return true
 
+/-- Return `true` when the rest of the telescope `t` depends on one of its binders that is a proof
+    or a function on proofs. -/
+private partial def dependentBinder (t : Expr) : MetaM Bool := do
+  let .forallE n d b bi := t | return false
+  if b.hasLooseBVar 0 then
+    if (← isPropQuick d) != .false then return true
+    unless (← proofDomains d).isEmpty do return true
+  withLocalDecl n bi d fun x => dependentBinder (b.instantiate1 x)
+
 /-- Whether `e` may have a position the rest of the term depends on, where `kabstract` cannot
-    rewrite: the condition of a `dite'`, or the domain of a `∀` over a proof its body uses. -/
+    rewrite: the condition of a `dite'`, or the domain of a `∀` over a proof or a function on
+    proofs its body uses. -/
 private def hasDependentPosition (e : Expr) : MetaM Bool := do
   let found ← IO.mkRef false
-  e.forEach fun s => do
-    unless ← found.get do
-      match s with
-      | .forallE _ d b _ => if b.hasLooseBVar 0 && (← isPropQuick d) != .false then found.set true
-      | _ => if s.isAppOfArity ``Blaster.dite' 4 then found.set true
+  forEachExpr' e fun s => do
+    if ← found.get then return false
+    if ← dependentBinder s <||> pure (s.isAppOfArity ``Blaster.dite' 4) then found.set true
+    return !(← found.get)
   found.get
+
+/-- Type to describe how the replay rewrote an intro'd binder. The lemma arguments of its
+    equations are metavariables assigned by the replay. -/
+inductive BinderEq where
+  /-- rewritten whole, by a proof of `type = finalType` -/
+  | whole (eq : Expr)
+  /-- for a function on proofs, its domains rewritten alone: one entry per rewrite, in the order
+      of the rewrites, with the position of the domain and a proof that the domain before the
+      rewrite equals the domain after, both as lambdas over the binders before it.
+      NOTE: entries are never merged, as `toFinal` casts in that order -/
+  | domains (eqs : Array (Nat × Expr))
+  deriving Inhabited
+
+/-- Return `e` with `f` applied to its equations. -/
+private def BinderEq.mapM {m} [Monad m] (f : Expr → m Expr) : BinderEq → m BinderEq
+  | .whole e => return .whole (← f e)
+  | .domains eqs => return .domains (← eqs.mapM fun (k, e) => return (k, ← f e))
+
+/-- `BinderEq.mapM` with a pure `f`. -/
+private def BinderEq.map (f : Expr → Expr) (e : BinderEq) : BinderEq := Id.run (e.mapM f)
 
 /-- How the replay left one intro'd binder. Its terms are in the context of the replayed goal. -/
 structure ReplayedBinder where
@@ -619,10 +760,48 @@ structure ReplayedBinder where
   /-- The fvar and type the replay left it with. -/
   final : FVarId
   finalType : Expr
-  /-- A proof of `type = finalType`, when the replay rewrote the binder.
-      The arguments of its lemmas are metavariables assigned by the replay. -/
-  eq? : Option Expr
+  /-- How the replay rewrote the binder, when it did. -/
+  eq? : Option BinderEq
   deriving Inhabited
+
+/-- Return the value of a binder as left by the replay, given its value `v` before the replay:
+     - `v` cast by the equation, when rewritten whole;
+     - `v` applied to its arguments cast back, for a function on proofs. -/
+private def BinderEq.toFinal (e : BinderEq) (v : Expr) : MetaM Expr := do
+  match e with
+  | .whole e => mkEqMP e v
+  | .domains eqs => eqs.foldlM (init := v) fun v (k, h) => do
+    let some (_, _, q) := (← inferType h).eq? | throwError "blaster: not an equation{indentExpr h}"
+    let src ← inferType v
+    let (q, h) ← domainEqAt src k q h
+    castFunDomain v src k q h
+
+/-- Return the value of a binder before the replay, given its value `z` as left by the replay.
+    Throw an error for a function on proofs, which is never cast back. -/
+private def BinderEq.ofFinal (e : BinderEq) (z : Expr) : MetaM Expr := do
+  let .whole e := e | throwError "blaster: a function on proofs cast back{indentExpr z}"
+  mkEqMPR e z
+
+/-- Replace the local `f` of `g`, a function on proofs, by one on proofs of `Q` in its domain
+    after `k` binders, given `h : P = Q` (both with these binders as loose bvars).
+    Return the new local, goal and renaming of the locals after `f`, and the value of `f` from the
+    new local (i.e., the cast back seen by the locals after it). -/
+private def replaceFunDomain (g : MVarId) (f : FVarId) (k : Nat) (Q h : Expr) :
+    MetaM (AssertAfterResult × Expr) := do
+  let (xs, g) ← g.revertAfter f
+  let (_, g) ← g.revert #[f]
+  let some (t, pf, toOld) ← g.withContext do
+      moveFunDomain (← instantiateMVars (← g.getType)) k Q h
+    | throwError "blaster: not a function on a proof{indentExpr (mkFVar f)}"
+  let (f', g) ← (← g.replaceTargetEq t pf).intro1P
+  let (ys, g) ← g.introNP xs.size
+  let subst := (xs.zip ys).foldl (init := {}) fun s (x, y) => s.insert x (mkFVar y)
+  return ({ fvarId := f', mvarId := g, subst }, toOld.beta #[mkFVar f'])
+
+/-- Return `e` with the fvars `fs` replaced by `vs`, beta-reducing the redexes created
+    (e.g., when a value is a `fun`). -/
+private def replaceFVarsBeta (e : Expr) (fs vs : Array Expr) : Expr :=
+  (e.abstract fs).instantiateBetaRevRange 0 fs.size vs
 
 /-- Type of the key of a `.resolve` or `.eta` step, matched by the replay against each application
     of its function. It holds what the optimizer's decision reads: the class parameters, the
@@ -646,9 +825,9 @@ private structure ResolveKey where
     Assume that the current local context is the one of the goal. -/
 private def closeResolveKey (ps : Array Expr) (arity : Nat)
     (bs : List Blaster.Optimize.OpenBinder) : MetaM (Option ResolveKey) := do
-  let some (cs, depth) ← closeAllOverBinders ps bs | return none
+  let some (cs, n) ← closeAllOverBinders ps bs | return none
   if cs.any (·.hasMVar) then return none
-  return some { params := cs, binders := depth.size, arity }
+  return some { params := cs, binders := n, arity }
 
 /-- Return `true` only when the application `x` matches the key `k`, i.e.:
      - `x` has `k.arity` arguments;
@@ -843,6 +1022,7 @@ private def unfoldStep? (resolved : IO.Ref ResolveCache) (index : ResolveIndex)
     left so far. With `dependent`, the traversal of every rewrite step rewrites those with a
     position `kabstract` cannot rewrite, as on the target once its rounds stall (see
     `replaySteps`), and not `kabstract`.
+    The domains of a function on proofs are rewritten alone.
     Returns the new goal, the steps and the rewrite steps `all` with the replaced hypothesis fvars
     renamed, the `ResolveIndex` of the steps, how each binder was left, and whether one is left
     with a dependent position. -/
@@ -865,65 +1045,105 @@ private def rewriteHypotheses (goal : MVarId) (steps : Array Blaster.Optimize.Pr
   for i in [:binders.size] do
     let b := binders[i]!
     let mut h := hs[i]!
-    let mut ty ← g.withContext do instantiateMVars (← h.getType)
-    -- a binder not rewritten yet starts where the replay reaches it
-    let start := if b.eq?.isSome then (b.fvar, b.type) else (h, ty)
-    let mut eq? := b.eq?
-    -- the type the steps below binders last left as it was, which they would leave again
-    let mut idle : Option Expr := none
-    -- with `dependent`, a hypothesis `kabstract` rewrites throughout is left as the rounds before
-    unless ← g.withContext (isProp ty <&&> (pure !dependent <||> hasDependentPosition ty)) do
-      binders := binders.set! i { fvar := start.1, type := start.2, final := h, finalType := ty, eq? }
-      continue
-    -- a round is a function of the type, so a type a round already started from means steps
-    -- undoing each other, which would loop
-    let mut seen : Std.HashSet Expr := {}
-    let mut changed := true
-    while changed do
-      if seen.contains ty then break
-      seen := seen.insert ty
-      let roundStart := ty
-      -- index into the current `steps`, whose proofs are renamed after each replacement, and
-      -- `steps.size` for the steps below binders, applied together, or every rewrite step
-      -- when `dependent`
-      for j in [:steps.size + 1] do
-        -- as on the target, so that a hypothesis and the target unfold alike
-        if let some s := steps[j]? then
-          let some ty' ← g.withContext
-              (unfoldStep? resolved rindex s rindex.keys[j]?.join ty)
-            | pure ()
-          if ty' != ty then
-            let ty' ← g.withContext (canonicalForm cache ty')
+    let full ← g.withContext do instantiateMVars (← h.getType)
+    let ks ← g.withContext (proofDomains full)
+    let fvar := if b.eq?.isSome then b.fvar else h
+    -- a function on proofs has one part per domain, each rewritten alone; any other type is a
+    -- single part, rewritten whole
+    let whole := match b.eq? with
+      | some (.whole _) => true
+      | some (.domains _) => false
+      | none => ks.isEmpty
+    let mut wholeEq? := match b.eq? with
+      | some (.whole e) => some e
+      | _ => none
+    let mut eqs := match b.eq? with
+      | some (.domains eqs) => eqs
+      | _ => #[]
+    -- positions of the proof domains in the current type
+    let mut domains := ks
+    let mut parts := if whole then #[none] else ks.map some
+    let mut next := 0
+    while hn : next < parts.size do
+      let k? := parts[next]
+      next := next + 1
+      if let some k := k? then
+        unless domains.contains k do continue
+      let cur ← g.withContext do instantiateMVars (← h.getType)
+      -- a domain is rewritten as a lambda over the binders before it
+      let part (t : Expr) := k?.elim t (domainFun t)
+      -- `cur` with the domain of the part replaced by `d` applied to the binders before it
+      let withDomain (d : Expr) := k?.elim d fun k =>
+        setDomainAt cur (d.beta ((Array.range k).reverse.map mkBVar)) k
+      let mut ty := part cur
+      let start := if wholeEq?.isSome then b.type else ty
+      -- the type the steps below binders last left as it was, which they would leave again
+      let mut idle : Option Expr := none
+      -- with `dependent`, a part `kabstract` rewrites throughout is left as the rounds before
+      unless ← g.withContext ((pure k?.isSome <||> isProp ty) <&&>
+          (pure !dependent <||> hasDependentPosition ty)) do
+        continue
+      -- a round is a function of the type, so a type a round already started from means steps
+      -- undoing each other, which would loop
+      let mut seen : Std.HashSet Expr := {}
+      let mut changed := true
+      while changed do
+        if seen.contains ty then break
+        seen := seen.insert ty
+        let roundStart := ty
+        -- index into the current `steps`, whose proofs are renamed after each replacement, and
+        -- `steps.size` for the steps below binders, applied together, or every rewrite step
+        -- when `dependent`
+        for j in [:steps.size + 1] do
+          -- as on the target, so that a hypothesis and the target unfold alike
+          if let some s := steps[j]? then
+            let some ty' ← g.withContext
+                (unfoldStep? resolved rindex s rindex.keys[j]?.join ty)
+              | pure ()
             if ty' != ty then
-              -- definitional, so the hypothesis keeps its fvar
-              g ← g.replaceLocalDeclDefEq h ty'
-              ty := ty'
-        -- a step built from this hypothesis or a later one cannot have normalized it
-        let later (p : Expr) := p.hasAnyFVar (hs.extract i hs.size).contains
-        let mut rw? : Option (Expr × Expr) := none
-        if j == steps.size && (dependent || below && idle != some ty) then
-          let index ← match index? with
-            | some i => pure i
-            | none => g.withContext (indexBinderSteps cache all)
-          index? := some index
-          rw? ← g.withContext (rewriteBelowBinders ty all index
-            (fun k => (dependent || !all[k]!.outside) && !later all[k]!.thm) dependent)
-          if rw?.isNone then idle := some ty
-        try
+              let ty' ← g.withContext (canonicalForm cache ty')
+              if ty' != ty then
+                -- definitional, so the hypothesis keeps its fvar
+                g ← g.replaceLocalDeclDefEq h (withDomain ty')
+                ty := ty'
+          -- a step built from this hypothesis or a later one cannot have normalized it
+          let later (p : Expr) := p.hasAnyFVar (hs.extract i hs.size).contains
+          let mut rw? : Option (Expr × Expr) := none
+          if j == steps.size && (dependent || below && idle != some ty) then
+            let index ← match index? with
+              | some i => pure i
+              | none => g.withContext (indexBinderSteps cache all)
+            index? := some index
+            rw? ← g.withContext (rewriteBelowBinders ty all index
+              (fun k => (dependent || !all[k]!.outside) && !later all[k]!.thm) dependent)
+            if rw?.isNone then idle := some ty
           if let some (.rewrite heq symm _) := steps[j]? then
             unless dependent || later heq do
-              let r ← g.rewrite ty (← g.withContext (withCanonicalType cache heq)) symm
-              checkHypStep g heq
-              rw? := some (r.eNew, r.eqProof)
+              -- a step that does not match is skipped
+              try
+                let r ← g.rewrite ty (← g.withContext (withCanonicalType cache heq)) symm
+                checkHypStep g heq
+                rw? := some (r.eNew, r.eqProof)
+              catch _ => pure ()
           if let some (eNew, eqProof) := rw? then
             -- in the replay spelling, which the term a step inserts may leave around it, e.g. a
             -- Nat numeral substituted under `Int.ofNat`
             let eNew ← g.withContext (canonicalForm cache eNew)
-            let res ← g.replaceLocalDecl h eNew eqProof
             -- `eqProof` proves `ty = eNew` up to the spelling of `eNew`
-            eq? := some <| match eq? with
-              | none => eqProof
-              | some e => mkApp6 (mkConst ``Eq.trans [1]) (mkSort 0) start.2 ty eNew e eqProof
+            -- the replacement, and the value of the old local in terms of the new one
+            let (res, v) ← match k? with
+              | some k => do
+                eqs := eqs.push (k, eqProof)
+                let (q, h') ← g.withContext (domainEqAt cur k eNew eqProof)
+                replaceFunDomain g h k q h'
+              | none => do
+                wholeEq? := some <| match wholeEq? with
+                  | none => eqProof
+                  | some e =>
+                    mkApp6 (mkConst ``Eq.trans [levelOne]) (mkSort 0) start ty eNew e eqProof
+                let res ← g.replaceLocalDecl h eNew eqProof
+                pure (res,
+                  mkApp4 (mkConst ``Eq.mpr [levelZero]) ty eNew eqProof (mkFVar res.fvarId))
             -- the replaced hypothesis and every later local got fresh fvars
             let s := res.subst.insert h (mkFVar res.fvarId)
             let renamed (e : Expr) := e.hasAnyFVar s.contains
@@ -946,19 +1166,31 @@ private def rewriteHypotheses (goal : MVarId) (steps : Array Blaster.Optimize.Pr
             -- NOTE: without `keepFirst`, as `j` indexes `steps`
             if rekey then
               rindex := (← res.mvarId.withContext (indexResolveSteps steps)).2
-            -- the records of the later binders already rewritten follow the renaming
+            -- the records of the later binders already rewritten follow the renaming, with the
+            -- old local replaced by its value `v`
+            let (fs, vs) := res.subst.map.foldl (init := (#[mkFVar h], #[v]))
+              fun (fs, vs) x y => (fs.push (mkFVar x), vs.push y)
+            let move (e : Expr) := replaceFVarsBeta e fs vs
             binders := binders.mapIdx fun k b => if k ≤ i || b.eq?.isNone then b else { b with
-              fvar := (s.get b.fvar).fvarId!, type := s.apply b.type
-              final := (s.get b.final).fvarId!, finalType := s.apply b.finalType
-              eq? := b.eq?.map s.apply }
+              fvar := (s.get b.fvar).fvarId!, type := move b.type
+              final := (s.get b.final).fvarId!, finalType := move b.finalType
+              eq? := b.eq?.map (·.map move) }
             g := res.mvarId
             h := res.fvarId
             ty := eNew
-        catch _ => pure ()
-      -- NOTE: a change is a different canonical form, as for the target
-      changed := ty != roundStart
-    binders := binders.set! i { fvar := start.1, type := start.2, final := h, finalType := ty, eq? }
-    if !pending then pending ← g.withContext (hasDependentPosition ty)
+        -- NOTE: a change is a different canonical form, as for the target
+        changed := ty != roundStart
+      if !pending then pending ← g.withContext (hasDependentPosition ty)
+      -- a domain becomes a part when the rest stops depending on it (e.g., `h = h` rewritten to `True`)
+      if k?.isSome then
+        domains ← g.withContext do proofDomains (← instantiateMVars (← h.getType))
+        for k in domains do
+          unless parts.contains (some k) do parts := parts.push (some k)
+    let eq? := if whole then wholeEq?.map .whole
+      else if eqs.isEmpty then none else some (.domains eqs)
+    let type := if b.eq?.isSome then b.type else full
+    let finalType ← g.withContext do instantiateMVars (← h.getType)
+    binders := binders.set! i { fvar, type, final := h, finalType, eq? }
   return (g, steps, rindex, all, binders, pending)
 
 /-- Rewrite the hypotheses, then apply the steps to the target until none applies, it is
@@ -1087,7 +1319,7 @@ private def replaySteps (goal : MVarId) (steps : Array Blaster.Optimize.ProofSte
       if (← g.getType) != t then changed := true else idle := some t
     unless changed do
       unless stalled do
-        unless pending || (← g.withContext (hasDependentPosition (← g.getType))) do break
+        unless ← pure pending <||> g.withContext (do hasDependentPosition (← g.getType)) do break
         stalled := true
         let (g', steps', rindex', all', binders', _) ←
           rewriteHypotheses g steps all binders true cache resolved rindex
@@ -1285,7 +1517,7 @@ private def inhabitant (t : Expr) (insts params : Array Expr) : MetaM Expr := do
 /-- `true` iff `proveForallEq` can transport the binders `xs` of `lhs` to the binders `ys` of
     `rhs` they are matched with by `idx`, `Q` being the body of `rhs`: each matched pair has the
     same type, or is a hypothesis on which `rhs` does not depend. Whether the replay rewrites
-    that hypothesis into the `rhs` type is only known after it, in `proveForallEq`. -/
+    the two types alike is only known after it, in `proveForallEq`. -/
 private def forallEqTransports (xs ys : Array Expr) (Q : Expr) (idx : Array (Option Nat)) :
     MetaM Bool := do
   let (f, t) := matchedPairs xs ys idx
@@ -1308,6 +1540,8 @@ private def forallEqTransports (xs ys : Array Expr) (Q : Expr) (idx : Array (Opt
     value, and the hypotheses before one that only opening eliminates.
     The replay rewrites the hypotheses, so its record of each binder gives
     - for a kept hypothesis whose type changes, the equation that casts it,
+    - for the type of its match when it differs, replayed as a hypothesis just before it, the
+      equation that casts it to the same form,
     - for an eliminated hypothesis, the type it was rewritten to, closed when trivial, else the
       goal is left as a gap.
     An eliminated binder that is not a proof, on either side, gets an `inhabitant`, with the
@@ -1321,7 +1555,30 @@ private def proveForallEq (lhs rhs : Expr) (p q : Nat) (idx : Array (Option Nat)
   forallBoundedTelescope lhs (some p) fun xs P => forallBoundedTelescope rhs (some q) fun ys Q => do
     let (f, t) := matchedPairs xs ys idx
     let toX (e : Expr) := e.replaceFVars f t
-    let innerType ← mkForallFVars xs (← mkEq P (toX Q))
+    let rhsOf (i : Nat) := idx.findIdx? (· == some i)
+    -- the type of the `y` matched with each `x` whose type differs, replayed as a hypothesis `w`
+    -- just before `x`, to compare both in the form the steps leave them in
+    let wTypes ← (List.range xs.size).toArray.mapM fun i => do
+      let some j := rhsOf i | return none
+      let ty := toX (← inferType ys[j]!)
+      if ty.hasAnyFVar (fun v => ys.contains (mkFVar v)) then return none
+      return if ← isDefEq (← inferType xs[i]!) ty then none else some ty
+    withLocalDeclsDND ((wTypes.filterMap id).map (`w, ·)) fun wFVars => do
+    -- the replayed binders, the position of each `x` among them, and their optimizer binders
+    let mut ws : Array (Option Expr) := #[]
+    let mut vars := #[]
+    let mut pos := #[]
+    let mut opts := #[]
+    for i in [:xs.size] do
+      let w? := if wTypes[i]!.isSome then wFVars[(wTypes.extract 0 i).countP (·.isSome)]? else none
+      ws := ws.push w?
+      if let some w := w? then
+        vars := vars.push w
+        opts := opts.push none
+      pos := pos.push vars.size
+      vars := vars.push xs[i]!
+      opts := opts.push optBinders[i]?.join
+    let innerType ← mkForallFVars vars (← mkEq P (toX Q))
     -- `rhsBinders`, given only when the goal is the optimizer's input, records the head binders
     -- of `rhs` in order, up to a cached forall or a `False` binder: the fvar of each opened `y`,
     -- `none` for one dropped before it was opened. `others` maps each opened `y` that `idx`
@@ -1329,67 +1586,94 @@ private def proveForallEq (lhs rhs : Expr) (p q : Nat) (idx : Array (Option Nat)
     -- last opened `y`, and the steps of the other kinds. Mapped, the other steps on `rhs`,
     -- outside the replayed equation, would rewrite the binders of `lhs` too.
     let others := (List.range ys.size).toArray.filterMap fun j => do
-      return (← rhsBinders[j]?.join, ← idx[j]!)
+      return (← rhsBinders[j]?.join, pos[← idx[j]!]!)
     let last := ((rhsBinders.extract 0 ys.size).filterMap id).back?
     let onQ : Blaster.Optimize.ProofStep → Bool
       | .rewrite _ _ bs => bs.any (some ·.fvar == last)
       | _ => true
     -- out of the telescopes, or the replay could close it with one of their fvars
     let (inner, g, bs) ← withLCtx lctx localInsts do
-      replayProofStack innerType steps optBinders (records := true) others onQ
-    let rhsOf (i : Nat) := idx.findIdx? (· == some i)
+      replayProofStack innerType steps opts (records := true) others onQ
     let inner ← withLCtx lctx localInsts do
       closeReplay innerType inner g steps.size false (admit := false)
+    -- an ill-typed value built from the replay's records is a gap, not a kernel error
+    let checkValues (vs : Array Expr) : MetaM Unit := do
+      for v in vs do
+        unless ← wellTypedStep v do throwError "blaster: an ill-typed binder value{indentExpr v}"
     -- the equations are only needed here, so their lemma arguments are instantiated here
-    let bs ← bs.mapM fun b => return { b with eq? := ← b.eq?.mapM instantiateMVars }
+    let bs ← bs.mapM fun b => return { b with eq? := ← b.eq?.mapM (·.mapM instantiateMVars) }
     let instsAt := instancesAt insts optBinders
     -- given the lhs arguments, the rhs binders and the steps' instances in the current context
     let fwd ← withLocalDeclD `h lhs fun h => do
       let mut xargs := #[]
+      -- the arguments of `inner`, with the `y` of each `w`
+      let mut args := #[]
       -- the replay fvars of the binders already given, and their values
       let mut fs := #[]
       let mut vs := #[]
       for i in [:xs.size] do
-        let b := bs[i]!
-        let t := b.type.replaceFVars fs vs
-        let ft := b.finalType.replaceFVars fs vs
-        let e? := b.eq?.map (·.replaceFVars fs vs)
+        let b := bs[pos[i]!]!
+        let replaceFVars (e : Expr) := replaceFVarsBeta e fs vs
+        if ws[i]!.isSome then
+          if let some j := rhsOf i then args := args.push ys[j]!
+        let t := replaceFVars b.type
+        let ft := replaceFVars b.finalType
+        let e? := b.eq?.map (·.map replaceFVars)
         -- the value of the binder and of its rewritten form
         let (x, z) ← match rhsOf i with
           | some j => do
             let y := ys[j]!
             let ty ← inferType y
             if ← isDefEq ty t then
-              pure (y, ← e?.elim (pure y) (mkEqMP · y))
+              pure (y, ← e?.elim (pure y) (·.toFinal y))
+            else if ws[i]!.isSome then
+              -- through the form the replay leaves `w` in
+              let bw := bs[pos[i]! - 1]!
+              let fw := replaceFVars bw.finalType
+              let zw ← (bw.eq?.map (·.map replaceFVars)).elim (pure y) (·.toFinal y)
+              unless ← isDefEq fw ft do
+                throwError m!"blaster: the replay leaves the binder {xs[i]!} with type\
+                  {indentExpr ft}\nand its match with type{indentExpr fw}"
+              pure (← e?.elim (pure zw) (·.ofFinal zw), zw)
             else
               unless e?.isSome && (← isDefEq ty ft) do
                 throwError m!"blaster: the replay leaves the binder {xs[i]!} with type{indentExpr ft}
 not{indentExpr ty}"
-              pure (← mkEqMPR e?.get! y, y)
+              pure (← e?.get!.ofFinal y, y)
           | none =>
             if ← isProp ft then
               let m ← mkFreshExprMVar ft
               unless ← closeTrivially m.mvarId! do
                 throwError "blaster: the eliminated hypothesis {xs[i]!} is rewritten to {ft}"
               let z ← instantiateMVars m
-              pure (← e?.elim (pure z) (mkEqMPR · z), z)
+              pure (← e?.elim (pure z) (·.ofFinal z), z)
             else
               let v ← inhabitant t (← instsAt xargs) ys
-              pure (v, v)
+              pure (v, ← e?.elim (pure v) (·.toFinal v))
         xargs := xargs.push x
+        args := args.push x
         fs := fs.push (mkFVar b.fvar)
         vs := vs.push x
         if b.final != b.fvar then
           fs := fs.push (mkFVar b.final)
           vs := vs.push z
-      mkLambdaFVars (#[h] ++ ys) (← mkAppM ``cast #[mkAppN inner xargs, mkAppN h xargs])
+      checkValues args
+      mkLambdaFVars (#[h] ++ ys) (← mkAppM ``cast #[mkAppN inner args, mkAppN h xargs])
     let bwd ← withLocalDeclD `h rhs fun h => do
       let mut zs := #[]
+      -- the arguments of `inner`, and the value of each `w` from the value of its `x`
+      let mut args := #[]
+      let mut wvs := #[]
       let mut fs := #[]
       let mut vs := #[]
       for i in [:xs.size] do
-        let b := bs[i]!
-        let z ← b.eq?.elim (pure xs[i]!) fun e => mkEqMP (e.replaceFVars fs vs) xs[i]!
+        let b := bs[pos[i]!]!
+        let z ← b.eq?.elim (pure xs[i]!) fun e => (e.map (replaceFVarsBeta · fs vs)).toFinal xs[i]!
+        let wv ← ws[i]!.mapM fun _ => do
+          let bw := bs[pos[i]! - 1]!
+          bw.eq?.elim (pure z) fun e => (e.map (replaceFVarsBeta · fs vs)).ofFinal z
+        args := args ++ wv.toArray.push xs[i]!
+        wvs := wvs.push wv
         zs := zs.push z
         fs := fs.push (mkFVar b.fvar)
         vs := vs.push xs[i]!
@@ -1402,10 +1686,12 @@ not{indentExpr ty}"
         let ty := (← inferType ys[j]!).replaceFVars (ys.extract 0 j) yargs
         let some i := idx[j]! | yargs := yargs.push (← inhabitant ty insts xs)
         let a ← if ← isDefEq ty (← inferType xs[i]!) then pure xs[i]!
+          else if let some wv := wvs[i]! then pure wv
           else if ← isDefEq ty (← inferType zs[i]!) then pure zs[i]!
           else throwError "blaster: the type of the binder {xs[i]!} changes"
         yargs := yargs.push a
-      mkLambdaFVars (#[h] ++ xs) (← mkAppM ``cast #[← mkEqSymm (mkAppN inner xs), mkAppN h yargs])
+      checkValues (args ++ yargs)
+      mkLambdaFVars (#[h] ++ xs) (← mkAppM ``cast #[← mkEqSymm (mkAppN inner args), mkAppN h yargs])
     let pf ← mkAppM ``propext #[← mkAppM ``Iff.intro #[fwd, bwd]]
     -- the records of the replay are in its own context, none of whose fvars may be left
     if pf.hasAnyFVar (!lctx.contains ·) then throwError "blaster: a replay fvar is left in the proof"

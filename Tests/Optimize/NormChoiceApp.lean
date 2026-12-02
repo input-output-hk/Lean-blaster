@@ -204,7 +204,7 @@ def getValuePolyTwo
 -- ∀ (x : Nat) (g : True → Nat → Nat), 0 < g not_false x
 -- NOTE: Test case to validate that the extra arguments are considered properly when
 -- condition is reduced to True/False.
-#testOptimize [ "NormChoiceAppDite_10" ] (norm-result: 1)
+#testOptimize [ "NormChoiceAppDite_10", proof ] (norm-result: 1)
   ∀ (x : Nat) (f : False → Nat → Nat) (g : ¬ False → Nat → Nat),
     (if h : False then f h else g h) x > 0 ===>
   ∀ (x : Nat) (g : True → Nat → Nat), 0 < g True.intro x

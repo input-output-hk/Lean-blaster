@@ -704,7 +704,7 @@ inductive Color where
 --  Blaster.dite' (true = c)
 --   (λ h : _ => true = t h a)
 --   (λ h : _ => true = f (Blaster.false_eq_of_not_true_eq h) b)
-#testOptimize [ "TrueEqDite_1" ]
+#testOptimize [ "TrueEqDite_1", proof ]
   ∀ (c a b : Bool) (t : c → Bool → Bool) (f : ¬ c → Bool → Bool),
     (if h : c then t h a else f h b) = true ===>
   ∀ (c a b : Bool) (t : true = c → Bool → Bool) (f : false = c → Bool → Bool),
@@ -714,7 +714,7 @@ inductive Color where
 
 -- ∀ (a b : Bool) (f : ¬ a → Bool → Bool), (if h : a then true else f h b) = true ===>
 -- ∀ (a b : Bool) (f : false = a → Bool → Bool) (h : false = a), true = f h b
-#testOptimize [ "TrueEqDite_2" ]
+#testOptimize [ "TrueEqDite_2", proof ]
   ∀ (a b : Bool) (f : ¬ a → Bool → Bool), (if h : a then true else f h b) = true ===>
   ∀ (a b : Bool) (f : false = a → Bool → Bool) (h : false = a), true = f h b
 
@@ -727,7 +727,7 @@ inductive Color where
 -- ∀ (a b : Bool) (t : ¬ a → Bool → Bool),
 --   (if h : a then false else t h b) = true ===>
 -- ∀ (a b : Bool) (t : false = a → Bool → Bool), false = a ∧ (∀ (h : false = a), true = t h b)
-#testOptimize [ "TrueEqDite_4" ]
+#testOptimize [ "TrueEqDite_4", proof ]
   ∀ (a b : Bool) (t : ¬ a → Bool → Bool),
     (if h : a then false else t h b) = true ===>
   ∀ (a b : Bool) (t : false = a → Bool → Bool), false = a ∧ (∀ (h : false = a), true = t h b)
@@ -765,14 +765,14 @@ inductive Color where
 -- ∀ (c a b : Bool) (f : c → Bool → Bool),
 -- ((if h : c then f h a else b) = true) → (false = c → true = b) ∧ (forall (h : c), f h a) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "TrueEqDite_9" ]
+#testOptimize [ "TrueEqDite_9", proof ]
   ∀ (c a b : Bool) (f : c → Bool → Bool),
   ((if h : c then f h a else b) = true) → (false = c → true = b) ∧ (forall (h : c), f h a) ===> True
 
 -- ∀ (a b : Bool) (f : ¬ a → Bool → Bool),
 --   (if h : a then true else f h b) = true → (∀ h : ¬ a, f h b) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "TrueEqDite_10" ]
+#testOptimize [ "TrueEqDite_10", proof ]
   ∀ (a b : Bool) (f : ¬ a → Bool → Bool),
     (if h : a then true else f h b) = true → (∀ h : ¬ a, f h b) ===> True
 
@@ -981,7 +981,7 @@ inductive Color where
 -- ∀ (a b : Bool) (f : ¬ a → Bool → Bool), (if h : a then true else f h b) = false ===>
 -- ∀ (a b : Bool) (f : false = a → Bool → Bool),
 --   false = a ∧ (∀ (h : false = a), false = f h b)
-#testOptimize [ "FalseEqDite_2" ]
+#testOptimize [ "FalseEqDite_2", proof ]
   ∀ (a b : Bool) (f : ¬ a → Bool → Bool), (if h : a then true else f h b) = false ===>
   ∀ (a b : Bool) (f : false = a → Bool → Bool),
     false = a ∧ (∀ (h : false = a), false = f h b)
@@ -996,7 +996,7 @@ inductive Color where
 --   (if h : a then false else f h b) = false ===>
 -- ∀ (a b : Bool) (f : false = a → Bool → Bool),
 --  ∀ (h : false = a), false = f h b
-#testOptimize [ "FalseEqDite_4" ]
+#testOptimize [ "FalseEqDite_4", proof ]
   ∀ (a b : Bool) (f : ¬ a → Bool → Bool),
     (if h : a then false else f h b) = false ===>
   ∀ (a b : Bool) (f : false = a → Bool → Bool),
@@ -1050,7 +1050,7 @@ inductive Color where
 --     (if h : c then f h a else b) = false →
 --   (false = c → false = b) ∧ (∀ (h : c), false = f h a) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "FalseEqDite_9" ]
+#testOptimize [ "FalseEqDite_9", proof ]
   ∀ (c a b : Bool) (f : c → Bool → Bool),
       (if h : c then f h a else b) = false →
     (false = c → false = b) ∧ (∀ (h : c), false = f h a) ===> True
@@ -1059,7 +1059,7 @@ inductive Color where
 --   (if h : a then true else f h b) = false →
 --     false = a ∧ (∀ (h : ¬ a), false = f h b) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "FalseEqDite_10" ]
+#testOptimize [ "FalseEqDite_10", proof ]
   ∀ (a b : Bool) (f : ¬ a → Bool → Bool),
     (if h : a then true else f h b) = false →
       false = a ∧ (∀ (h : ¬ a), false = f h b) ===> True
@@ -1068,7 +1068,7 @@ inductive Color where
 --   (if h : a then f h b else true) = false →
 --     true = a ∧ (∀ (h : a), false = f h b) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "FalseEqDite_11" ]
+#testOptimize [ "FalseEqDite_11", proof ]
   ∀ (a b : Bool) (f : a → Bool → Bool),
     (if h : a then f h b else true) = false →
       true = a ∧ (∀ (h : a), false = f h b) ===> True
@@ -1077,7 +1077,7 @@ inductive Color where
 --   (if h : a then false else f h b) = false →
 --     (∀ ( h : ¬ a), false = f h b) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "FalseEqDite_12" ]
+#testOptimize [ "FalseEqDite_12", proof ]
   ∀ (a b : Bool) (f : ¬ a → Bool → Bool),
     (if h : a then false else f h b) = false →
       (∀ ( h : ¬ a), false = f h b) ===> True
@@ -1086,7 +1086,7 @@ inductive Color where
 --   (if h : a then f h b else false) = false →
 --     (∀ (h : a), false = f h b) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "FalseEqDite_13" ]
+#testOptimize [ "FalseEqDite_13", proof ]
   ∀ (a b : Bool) (f : a → Bool → Bool),
     (if h : a then f h b else false) = false →
       (∀ (h : a), false = f h b) ===> True
@@ -1095,7 +1095,7 @@ inductive Color where
 --   (if h : a then a else f h b) = false →
 --       false = a ∧ (∀ (h : ¬ a), false = f h b) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "FalseEqDite_14" ]
+#testOptimize [ "FalseEqDite_14", proof ]
   ∀ (a b : Bool) (f : ¬ a → Bool → Bool),
     (if h : a then a else f h b) = false →
         false = a ∧ (∀ (h : ¬ a), false = f h b) ===> True
@@ -1104,7 +1104,7 @@ inductive Color where
 --   (if h : a then f h b else a) = false →
 --    ∀ (h : a), false = f h b ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "FalseEqDite_15" ]
+#testOptimize [ "FalseEqDite_15", proof ]
   ∀ (a b : Bool) (f : a → Bool → Bool),
     (if h : a then f h b else a) = false →
      ∀ (h : a), false = f h b ===> True

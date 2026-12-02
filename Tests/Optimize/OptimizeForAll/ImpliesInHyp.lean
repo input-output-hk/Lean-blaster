@@ -48,7 +48,7 @@ namespace Test.ImpliesInHyp
 
  -- ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
  --   (if h : c then f h a else b) → ∀ (h : c), f h a ===> True
-#testOptimize [ "ImpliesInHyp_10" ]
+#testOptimize [ "ImpliesInHyp_10", proof ]
  ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
    (if h : c then f h a else b) → ∀ (h : c), f h a ===> True
 
@@ -60,7 +60,7 @@ namespace Test.ImpliesInHyp
 
 -- ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
 --   (if h : c then f h a else b) → ∀ (h : c), f h a ∧ (false = c → b) ===> True
-#testOptimize [ "ImpliesInHyp_12" ]
+#testOptimize [ "ImpliesInHyp_12", proof ]
  ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
    (if h : c then f h a else b) → ∀ (h : c), f h a ∧ (false = c → b) ===> True
 
@@ -103,6 +103,12 @@ namespace Test.ImpliesInHyp
    (if h : c then a else g h b) → ∀ (h : (c → a)), f h ===>
  ∀ (a b c : Prop) (g : ¬ c → Prop → Prop) (f : (c → a) → Prop)
    (ht : Blaster.dite' c (λ _ => a) (λ h : _ => g h b)), f (And.left (Blaster.and_implies_from_dite ht))
+
+-- ∀ (c : Bool) (a b : Prop) (g : ¬ c = true → Prop → Prop),
+--   (if h : ¬ c = true then g h b else a) → (true = c → a) ===> True
+#testOptimize [ "ImpliesInHyp_20", proof ]
+ ∀ (c : Bool) (a b : Prop) (g : ¬ c = true → Prop → Prop),
+   (if h : ¬ c = true then g h b else a) → (true = c → a) ===> True
 
 #testOptimize [ "ImpliesInHyp_13", proof ]
  ∀ (c : Prop) (a b : Prop) (g : ¬ c → Prop → Prop) [Decidable c],
@@ -161,8 +167,7 @@ namespace Test.ImpliesInHyp
 --   (if h : c then a else g h d) → ∀ (h : ¬ c), g h b ===>
 -- ∀ (c : Bool) (a b d : Prop) (g : false = c → Prop → Prop),
 --  Blaster.dite' (true = c) (λ _ => a) (λ h : _ => g (Blaster.false_eq_of_not_true_eq h) d) → ∀ (h : false = c), g h b
--- NOTE: no proof flag, the function binder `g` changes type, which the replay does not transport
-#testOptimize [ "ImpliesInHypUnchanged_8" ]
+#testOptimize [ "ImpliesInHypUnchanged_8", proof ]
  ∀ (c : Bool) (a b d : Prop) (g : ¬ c → Prop → Prop),
    (if h : c then a else g h d) → ∀ (h : ¬ c), g h b ===>
  ∀ (c : Bool) (a b d : Prop) (g : false = c → Prop → Prop),

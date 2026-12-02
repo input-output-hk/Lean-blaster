@@ -538,7 +538,7 @@ structure NB (n : Nat) where
 --   (λ h : _ => y = t h (Int.add x z))
 --   (λ h : _ => y = f (Blaster.false_eq_of_not_true_eq h) (Int.add x (Int.neg z)))
 -- with additional simplification rules.
-#testOptimize [ "DIteOverCtor_13" ]
+#testOptimize [ "DIteOverCtor_13", proof ]
   ∀ (c : Bool) (x y z : Int) (t : true = c → Int → Int) (f : ¬ true = c → Int → Int),
     some ((if h : true = c then λ n => t h (x + n) else λ n => f h (x - n)) z) = some y ===>
   ∀ (c : Bool) (x y z : Int) (t : true = c → Int → Int) (f : false = c → Int → Int),

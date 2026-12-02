@@ -27,7 +27,7 @@ namespace Test.OptimizeDITE
 -- ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
 --   if h : c then ((f h a) ∨ True) ∧ a ∧ b else b ∧ a ===>
 -- ∀ (a b : Prop), a ∧ b
-#testOptimize [ "DIteAbsorption_3" ]
+#testOptimize [ "DIteAbsorption_3", proof ]
   ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
     if h : c then ((f h a) ∨ True) ∧ a ∧ b else b ∧ a ===>
   ∀ (a b : Prop), a ∧ b
@@ -35,7 +35,7 @@ namespace Test.OptimizeDITE
 -- ∀ (c : Bool) (a : Prop) (f : ¬ c → Prop → Prop),
 --   if h : c then ¬ (¬ a) else a ∧ ((f h c) ∨ True) ===>
 -- ∀ (a : Prop), a
-#testOptimize [ "DIteAbsorption_4" ]
+#testOptimize [ "DIteAbsorption_4", proof ]
   ∀ (c : Bool) (a : Prop) (f : ¬ c → Prop → Prop),
     if h : c then ¬ (¬ a) else a ∧ ((f h c) ∨ True) ===>
   ∀ (a : Prop), a
@@ -44,7 +44,7 @@ namespace Test.OptimizeDITE
 --   let x := a ∧ b; let y := (¬ (¬ a)) ∧ b;
 --   if h : c then ((f h a) ∨ True) ∧ x else y ===>
 -- ∀ (a b : Prop), a ∧ b
-#testOptimize [ "DIteAbsorption_5" ]
+#testOptimize [ "DIteAbsorption_5", proof ]
   ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
     let x := a ∧ b; let y := (¬ (¬ a)) ∧ b;
     if h : c then ((f h a) ∨ True) ∧ x else y ===>
@@ -53,7 +53,7 @@ namespace Test.OptimizeDITE
 -- ∀ (a c : Bool) (f : ¬ c → Bool → Bool),
 --   if h : c then !(! a) else ((f h c) || true) && a ===>
 -- ∀ (a : Bool), true = a
-#testOptimize [ "DIteAbsorption_6" ]
+#testOptimize [ "DIteAbsorption_6", proof ]
   ∀ (a c : Bool) (f : ¬ c → Bool → Bool),
     if h : c then !(! a) else ((f h c) || true) && a ===>
   ∀ (a : Bool), true = a
@@ -88,7 +88,7 @@ namespace Test.OptimizeDITE
 --   let y := if (q = p) then b else a;
 --   if h : c then (¬ (f h a) ∧ False) ∨ x else y ===>
 -- ∀ (p q : Bool) (a b : Prop), Blaster.dite' (p = q) (λ _ => b) (λ _ => a)
-#testOptimize [ "DIteAbsorption_10" ]
+#testOptimize [ "DIteAbsorption_10", proof ]
   ∀ (c p q : Bool) (a b : Prop) (f : c → Prop → Prop),
     let x := if ¬ (p = q) then a else b;
     let y := if (q = p) then b else a;
@@ -99,7 +99,7 @@ namespace Test.OptimizeDITE
 -- ∀ (c : Bool) (a : Prop) (f : c → Prop → Prop),
 --   (if h : c then ((f h a) ∨ True) ∧ a else a) = a ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "DIteAbsorption_11" ]
+#testOptimize [ "DIteAbsorption_11", proof ]
   ∀ (c : Bool) (a : Prop) (f : c → Prop → Prop),
     (if h : c then ((f h a) ∨ True) ∧ a else a) = a ===> True
 
@@ -113,14 +113,14 @@ namespace Test.OptimizeDITE
 -- ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
 --  (if h : c then ((f h a) ∨ True) ∧ a ∧ b else b ∧ a) = (a ∧ b) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "DIteAbsorption_13" ]
+#testOptimize [ "DIteAbsorption_13", proof ]
   ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
    (if h : c then ((f h a) ∨ True) ∧ a ∧ b else b ∧ a) = (a ∧ b) ===> True
 
 -- ∀ (c : Bool) (a : Prop) (f : ¬ c → Prop → Prop),
 --   (if h : c then ¬ (¬ a) else ((f h c) ∨ True) ∧ a) = a ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "DIteAbsorption_14" ]
+#testOptimize [ "DIteAbsorption_14", proof ]
   ∀ (c : Bool) (a : Prop) (f : ¬ c → Prop → Prop),
     (if h : c then ¬ (¬ a) else ((f h c) ∨ True) ∧ a) = a ===> True
 
@@ -128,7 +128,7 @@ namespace Test.OptimizeDITE
 --   let x := a ∧ b; let y := (¬ (¬ a)) ∧ b;
 --   (if h : c then ((f h a) ∨ True) ∧ x else y) = (a ∧ b) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "DIteAbsorption_15" ]
+#testOptimize [ "DIteAbsorption_15", proof ]
   ∀ (c : Bool) (a b : Prop) (f : c → Prop → Prop),
     let x := a ∧ b; let y := (¬ (¬ a)) ∧ b;
     (if h : c then ((f h a) ∨ True) ∧ x else y) = (a ∧ b) ===> True
@@ -136,7 +136,7 @@ namespace Test.OptimizeDITE
 -- ∀ (a c : Bool) (f : ¬ c → Bool → Bool),
 --   (if h : c then !(! a) else ((f h c) || true) && a) = a ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "DIteAbsorption_16" ]
+#testOptimize [ "DIteAbsorption_16", proof ]
   ∀ (a c : Bool) (f : ¬ c → Bool → Bool),
     (if h : c then !(! a) else ((f h c) || true) && a) = a ===> True
 
@@ -168,11 +168,85 @@ namespace Test.OptimizeDITE
 --   let y := if (q = p) then b else a;
 --   (if h : c then (¬ (f h a) ∧ False) ∨ x else y) = (if p = q then b else a) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "DIteAbsorption_20" ]
+#testOptimize [ "DIteAbsorption_20", proof ]
   ∀ (c p q : Bool) (a b : Prop) (f : c → Prop → Prop),
     let x := if ¬ (p = q) then a else b;
     let y := if (q = p) then b else a;
     (if h : c then (¬ (f h a) ∧ False) ∨ x else y) = (if p = q then b else a) ===> True
+
+-- ∀ (c d : Bool) (a b : Prop) (f : c → d → Prop → Prop)
+--   (_g : (h1 : c) → (h2 : d) → f h1 h2 a → Prop),
+--   if h1 : c then (if h2 : d then ((f h1 h2 a) ∨ True) ∧ a ∧ b else b ∧ a) else b ∧ a ===>
+-- ∀ (a b : Prop), a ∧ b
+-- Test case to validate a function binder with several proof domains, which `_g` mentions
+#testOptimize [ "DIteAbsorption_21", proof ]
+  ∀ (c d : Bool) (a b : Prop) (f : c → d → Prop → Prop)
+    (_g : (h1 : c) → (h2 : d) → f h1 h2 a → Prop),
+    if h1 : c then (if h2 : d then ((f h1 h2 a) ∨ True) ∧ a ∧ b else b ∧ a) else b ∧ a ===>
+  ∀ (a b : Prop), a ∧ b
+
+-- ∀ (c : Bool) (a b : Prop) (f : (e : Bool) → e → Prop → Prop)
+--   (_g : (e : Bool) → (h : e) → f e h a → Prop),
+--   if h1 : c then ((f c h1 a) ∨ True) ∧ a ∧ b else b ∧ a ===>
+-- ∀ (a b : Prop), a ∧ b
+-- Test case to validate a proof domain that depends on the binder before it, which `_g` mentions
+#testOptimize [ "DIteAbsorption_22", proof ]
+  ∀ (c : Bool) (a b : Prop) (f : (e : Bool) → e → Prop → Prop)
+    (_g : (e : Bool) → (h : e) → f e h a → Prop),
+    if h1 : c then ((f c h1 a) ∨ True) ∧ a ∧ b else b ∧ a ===>
+  ∀ (a b : Prop), a ∧ b
+
+-- ∀ (c d : Bool) (a b : Prop) (f : (h : c) → d → (h = h) → Prop)
+--   (_g : (h : c) → (h2 : d) → f h h2 rfl → Prop),
+--   if h1 : c then (if h2 : d then ((f h1 h2 rfl) ∨ True) ∧ a ∧ b else b ∧ a) else b ∧ a ===>
+-- ∀ (a b : Prop), a ∧ b
+-- Test case to validate a proof binder the rest depends on until `h = h` is rewritten
+#testOptimize [ "DIteAbsorption_23", proof ]
+  ∀ (c d : Bool) (a b : Prop) (f : (h : c) → d → (h = h) → Prop)
+    (_g : (h : c) → (h2 : d) → f h h2 rfl → Prop),
+    if h1 : c then (if h2 : d then ((f h1 h2 rfl) ∨ True) ∧ a ∧ b else b ∧ a) else b ∧ a ===>
+  ∀ (a b : Prop), a ∧ b
+
+-- ∀ (c d : Bool) (a b : Prop) (q : ¬ (true = d) → Prop)
+--   (f : (h : c) → (if h' : ¬ (true = d) then q h' else b) → (h = h) → Prop)
+--   (_g : (h : c) → (h2 : if h' : ¬ (true = d) then q h' else b) → f h h2 rfl → Prop),
+--   (∀ (h1 : c) (h2 : if h' : ¬ (true = d) then q h' else b), ((f h1 h2 rfl) ∨ True)) ∧ a ===>
+-- ∀ (a : Prop), a
+-- Test case to validate a function binder whose domains are rewritten again in a later pass
+#testOptimize [ "DIteAbsorption_24", proof ]
+  ∀ (c d : Bool) (a b : Prop) (q : ¬ (true = d) → Prop)
+    (f : (h : c) → (if h' : ¬ (true = d) then q h' else b) → (h = h) → Prop)
+    (_g : (h : c) → (h2 : if h' : ¬ (true = d) then q h' else b) → f h h2 rfl → Prop),
+    (∀ (h1 : c) (h2 : if h' : ¬ (true = d) then q h' else b), ((f h1 h2 rfl) ∨ True)) ∧ a ===>
+  ∀ (a : Prop), a
+
+-- ∀ (c d : Bool) (a b : Prop) (g0 : ¬ (true = c) → Prop)
+--   (f : (if h : ¬ (true = c) then g0 h else b) → Prop → Prop)
+--   (_k : ¬ (true = d) → (h1 : if h : ¬ (true = c) then g0 h else b) → f h1 a → Prop),
+--   (∀ (h1 : if h : ¬ (true = c) then g0 h else b), (f h1 a ∨ True)) ∧ a ===>
+-- ∀ (a : Prop), a
+-- Test case to validate a later binder with its own record over a domain rewritten in a later pass
+#testOptimize [ "DIteAbsorption_25", proof ]
+  ∀ (c d : Bool) (a b : Prop) (g0 : ¬ (true = c) → Prop)
+    (f : (if h : ¬ (true = c) then g0 h else b) → Prop → Prop)
+    (_k : ¬ (true = d) → (h1 : if h : ¬ (true = c) then g0 h else b) → f h1 a → Prop),
+    (∀ (h1 : if h : ¬ (true = c) then g0 h else b), (f h1 a ∨ True)) ∧ a ===>
+  ∀ (a : Prop), a
+
+-- ∀ (c d : Bool) (a b : Prop) (g0 : true = c → Prop)
+--   (f : (Blaster.dite' (true = c ∧ True) (fun h => g0 h.1) fun _ => b) → Prop → Prop)
+--   (_h0 : Blaster.dite' (true = c ∧ True) (fun h => g0 h.1) fun _ => b)
+--   (_k : ¬ (true = d) → f _h0 a → Prop), a ===>
+-- ∀ (c : Bool) (a b : Prop) (g0 : true = c → Prop)
+--   (_h0 : Blaster.dite' (true = c) (fun h => g0 h) fun _ => b), a
+-- Test case to validate a later binder with its own record over a hypothesis rewritten later
+#testOptimize [ "DIteAbsorption_26", proof ]
+  ∀ (c d : Bool) (a b : Prop) (g0 : true = c → Prop)
+    (f : (Blaster.dite' (true = c ∧ True) (fun h => g0 h.1) fun _ => b) → Prop → Prop)
+    (_h0 : Blaster.dite' (true = c ∧ True) (fun h => g0 h.1) fun _ => b)
+    (_k : ¬ (true = d) → f _h0 a → Prop), a ===>
+  ∀ (c : Bool) (a b : Prop) (g0 : true = c → Prop)
+    (_h0 : Blaster.dite' (true = c) (fun h => g0 h) fun _ => b), a
 
 
 
@@ -215,9 +289,7 @@ namespace Test.OptimizeDITE
 --   if h : c then ¬ (¬ a) else f h b ===>
 -- ∀ (c : Bool) (a b : Prop) (f : false = c → Prop → Prop),
 --   (∀ (h : false = c),  f h b) ∧ (true = c → a)
--- NOTE: no proof flag, the optimizer keeps the `dite'` and rewrites the `Prop` domain of the
--- function binder `f`, which the replay does not rewrite while the body pins it
-#testOptimize [ "DIteAbsorptionUnchanged_4" ]
+#testOptimize [ "DIteAbsorptionUnchanged_4", proof ]
   ∀ (c : Bool) (a b : Prop) (f : ¬ c → Prop → Prop),
     if h : c then ¬ (¬ a) else f h b ===>
   ∀ (c : Bool) (a b : Prop) (f : false = c → Prop → Prop),
@@ -242,7 +314,7 @@ namespace Test.OptimizeDITE
 -- ∀ (a b c : Bool) (f : false = c → Bool → Bool),
 --  Blaster.dite' (true = c) (λ _ => true = a) (λ h : _ => true = f (Blaster.false_eq_of_not_true_eq h) b)
 --   (∀ (h : false = c), true = f h b) ∧ (true = c → true = a)
-#testOptimize [ "DIteAbsorptionUnchanged_6" ]
+#testOptimize [ "DIteAbsorptionUnchanged_6", proof ]
   ∀ (a b c : Bool) (f : ¬ c → Bool → Bool),
     (if h : c then !(! a) else f h b) = true ===>
   ∀ (a b c : Bool) (f : false = c → Bool → Bool),
@@ -252,9 +324,7 @@ namespace Test.OptimizeDITE
 --   if h : c then (!(!a)) = !(!(!b)) else (f h b) = !d ===>
 -- ∀ (a b c d : Bool) (f : false = c → Bool → Bool),
 --   (∀ (h : false = c), (!d) = f h b) ∧ (true = c → a = !b)
--- NOTE: no proof flag, the optimizer keeps the `dite'` and rewrites the `Prop` domain of the
--- function binder `f`, which the replay does not rewrite while the body pins it
-#testOptimize [ "DIteAbsorptionUnchanged_7" ]
+#testOptimize [ "DIteAbsorptionUnchanged_7", proof ]
   ∀ (a b c d: Bool) (f : ¬ c → Bool → Bool),
     if h : c then (!(!a)) = !(!(!b)) else (f h b) = !d ===>
   ∀ (a b c d : Bool) (f : false = c → Bool → Bool),
@@ -264,7 +334,7 @@ namespace Test.OptimizeDITE
 --  (if h : c then (x + 40) - 40 else f h y) < z ===>
 -- ∀ (c : Bool) (x y z : Nat) (f : ¬ c → Nat → Nat),
 --  Blaster.dite' (true = c) (fun _ => x) (fun h : _ => f (Blaster.false_eq_of_not_true_eq h) y) < z
-#testOptimize [ "DIteAbsorptionUnchanged_8" ]
+#testOptimize [ "DIteAbsorptionUnchanged_8", proof ]
   ∀ (c : Bool) (x y z : Nat) (f : ¬ c → Nat → Nat),
     (if h : c then (x + 40) - 40 else f h y) < z ===>
   ∀ (c : Bool) (x y z : Nat) (f : false = c → Nat → Nat),
@@ -1368,9 +1438,7 @@ namespace Test.OptimizeDITE
 -- ∀ (c : Bool) (p q : Prop) (f : c → Prop → Prop),
 --   (if h : c then f h p else q) → ((∀ (h : c), f h p) ∧ (false = c → q)) ===> True
 -- Test case to validate expression caching after rewriting
--- NOTE: no proof flag, the replay keeps the function binder `f` with its original domain, where
--- the steps of the optimizer use the rewritten one
-#testOptimize [ "DIteToPropExpr_31" ]
+#testOptimize [ "DIteToPropExpr_31", proof ]
   ∀ (c : Bool) (p q : Prop) (f : c → Prop → Prop),
     (if h : c then f h p else q) → ((∀ (h : c), f h p) ∧ (false = c → q)) ===> True
 
@@ -1391,7 +1459,7 @@ namespace Test.OptimizeDITE
 -- ∀ (c : Bool) (p : Prop) (f : ¬ c → Prop → Prop),
 --    (if h : c then False else f h p) = ((∀ (h : ¬ c), f h p) ∧ (true = c → False)) ===> True
 -- Test case to validate expression caching after rewriting
-#testOptimize [ "DIteToPropExpr_34" ]
+#testOptimize [ "DIteToPropExpr_34", proof ]
   ∀ (c : Bool) (p : Prop) (f : ¬ c → Prop → Prop),
      (if h : c then False else f h p) = ((∀ (h : ¬ c), f h p) ∧ (true = c → False)) ===> True
 
@@ -1411,9 +1479,7 @@ namespace Test.OptimizeDITE
 -- ∀ (c : Bool) (p : Prop) (f : c → Prop → Prop),
 --   (if h : c then f h p else c) = ((∀ (h : c), f h p) ∧ (true = c)) ===> True
 -- Test case to validate expression caching after rewriting
--- NOTE: no proof flag, the replay keeps the function binder `f` with its original domain, where
--- the steps of the optimizer use the rewritten one
-#testOptimize [ "DIteToPropExpr_37" ]
+#testOptimize [ "DIteToPropExpr_37", proof ]
   ∀ (c : Bool) (p : Prop) (f : c → Prop → Prop),
     (if h : c then f h p else c) = ((∀ (h : c), f h p) ∧ (true = c)) ===> True
 
@@ -1481,6 +1547,17 @@ namespace Test.OptimizeDITE
   ∀ (c p : Prop) (f : ¬ c → Prop → Prop) [Decidable c], (if h : c then ¬ c else f h p) ===>
   ∀ (c p : Prop) (f : ¬ c → Prop → Prop), ¬ c ∧ ∀ (h : ¬ c), f h p
 
+-- ∀ (c d : Bool) (a b : Prop) (g : ¬ (true = c) → Prop)
+--   (f : (if h : ¬ (true = c) then g h else b) → ¬ (true = d) → Prop → Prop),
+--   (∀ (h1 : if h : ¬ (true = c) then g h else b) (h2 : ¬ (true = d)), (f h1 h2 a ∨ True)) ∧ a
+-- ===> ∀ (a : Prop), a
+-- Test case to validate a function binder whose proof domains are rewritten in two passes
+#testOptimize [ "DIteToPropExpr_48", proof ]
+  ∀ (c d : Bool) (a b : Prop) (g : ¬ (true = c) → Prop)
+    (f : (if h : ¬ (true = c) then g h else b) → ¬ (true = d) → Prop → Prop),
+    (∀ (h1 : if h : ¬ (true = c) then g h else b) (h2 : ¬ (true = d)), (f h1 h2 a ∨ True)) ∧ a
+  ===> ∀ (a : Prop), a
+
 
 /-! Test cases to ensure that simplification rule
       `dite c (fun h : c => e1) (fun h : ¬ c => e2)` ==> (c → e1) ∧ (¬ c → e2) (if Type(e1) = Prop)`
@@ -1530,7 +1607,7 @@ namespace Test.OptimizeDITE
 --   (if h : c then -x else f h x) > y ===>
 -- ∀ (c : Bool) (x y : Int) (f : false = c → Int → Int),
 --   y < Blaster.dite' (true = c) (fun _ => x.neg) (fun h : _ => f (Blaster.false_eq_of_not_true_eq h) x)
-#testOptimize [ "DIteToPropExprUnchanged_5" ]
+#testOptimize [ "DIteToPropExprUnchanged_5", proof ]
   ∀ (c : Bool) (x y : Int) (f : ¬ c → Int → Int), (if h : c then -x else f h x) > y ===>
   ∀ (c : Bool) (x y : Int) (f : false = c → Int → Int),
   y < Blaster.dite' (true = c) (fun _ => x.neg) (fun h : _ => f (Blaster.false_eq_of_not_true_eq h) x)
@@ -1572,6 +1649,30 @@ namespace Test.OptimizeDITE
 #testOptimize [ "DIteToPropExprUnchanged_9", proof ]
   ∀ (a : Prop) (c b : Bool) (f : c → Prop → Prop), [Decidable a] →
    (if h : c then f h a else b) = (if h : c then f h a else b) ===> True
+
+-- ∀ (c d : Bool) (x y : Int) (f : ¬ (true = c) → ¬ (true = d) → Int),
+--   (if h1 : true = c then x else if h2 : true = d then x else f h1 h2) = y ===>
+-- ∀ (c d : Bool) (x y : Int) (f : false = c → false = d → Int),
+--   y = Blaster.dite' (true = c) (fun _ => x) (fun h1 : _ => Blaster.dite' (true = d) (fun _ => x)
+--     (fun h2 : _ => f (Blaster.false_eq_of_not_true_eq h1) (Blaster.false_eq_of_not_true_eq h2)))
+#testOptimize [ "DIteToPropExprUnchanged_10", proof ]
+  ∀ (c d : Bool) (x y : Int) (f : ¬ (true = c) → ¬ (true = d) → Int),
+    (if h1 : true = c then x else if h2 : true = d then x else f h1 h2) = y ===>
+  ∀ (c d : Bool) (x y : Int) (f : false = c → false = d → Int),
+    y = Blaster.dite' (true = c) (fun _ => x) (fun h1 : _ => Blaster.dite' (true = d) (fun _ => x)
+      (fun h2 : _ => f (Blaster.false_eq_of_not_true_eq h1) (Blaster.false_eq_of_not_true_eq h2)))
+
+-- ∀ (c d : Bool) (x y : Int) (f : true = c → ¬ (true = d) → Int),
+--   (if h1 : true = c then (if h2 : true = d then x else f h1 h2) else x) = y ===>
+-- ∀ (c d : Bool) (x y : Int) (f : true = c → false = d → Int),
+--   y = Blaster.dite' (true = c) (fun h1 : _ => Blaster.dite' (true = d) (fun _ => x)
+--     (fun h2 : _ => f h1 (Blaster.false_eq_of_not_true_eq h2))) (fun _ => x)
+#testOptimize [ "DIteToPropExprUnchanged_11", proof ]
+  ∀ (c d : Bool) (x y : Int) (f : true = c → ¬ (true = d) → Int),
+    (if h1 : true = c then (if h2 : true = d then x else f h1 h2) else x) = y ===>
+  ∀ (c d : Bool) (x y : Int) (f : true = c → false = d → Int),
+    y = Blaster.dite' (true = c) (fun h1 : _ => Blaster.dite' (true = d) (fun _ => x)
+      (fun h2 : _ => f h1 (Blaster.false_eq_of_not_true_eq h2))) (fun _ => x)
 
 -- ∀ (c : Bool) (x y : Nat) (f : c → Nat → Nat),
 --   (if h : c then f h x else y) > x ===>
