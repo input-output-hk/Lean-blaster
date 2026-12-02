@@ -292,7 +292,7 @@ namespace Tests.ConstFunProp
 --    (fun _ => (true = b ∧ ∀ (h2 : true = b), z = g h2 x))
 --    (fun h1 : _ => z = f (Blaster.false_eq_of_not_true_eq h1) y)
 -- with additional simplification rules
-#testOptimize [ "DIteOverFun_2" ]
+#testOptimize [ "DIteOverFun_2", proof ]
   ∀ (b c : Bool) (x y z : Int) (f : ¬ c → Int → Int) (g : b → Int → Int),
     (if h1 : c then (if h2 : b then some (g h2 x) else none) else some (f h1 y)) = some z ===>
   ∀ (b c : Bool) (x y z : Int) (f : false = c → Int → Int) (g : true = b → Int → Int),

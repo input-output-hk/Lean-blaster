@@ -419,7 +419,7 @@ namespace Test.HypReduction
 --      (And.intro (And.intro (And.left h4) (And.right h3))
 --       (And.intro (And.left h1) (And.intro (And.left h4) (And.left h3)))))
 -- Test cases considering proof reconstruction for And absorption rule.
-#testOptimize [ "HypReduction_46" ]
+#testOptimize [ "HypReduction_46", proof ]
   ∀ (a b c d e p q : Prop) (f : ((a ∧ d) ∧ (b ∧ (c ∧ a))) ∧ (p ∧ (e ∧ (b ∧ q))) → Prop)
     (_ : b ∧ e) (_ : c ∧ d) (h : ((a ∧ d) ∧ (b ∧ (c ∧ a))) ∧ (p ∧ (e ∧ (b ∧ q)))), f h ===>
   ∀ (a b c d e p q : Prop) (f : (p ∧ (e ∧ (b ∧ q))) ∧ ((a ∧ d) ∧ (b ∧ (a ∧ c))) → Prop)
@@ -488,7 +488,7 @@ namespace Test.HypReduction
 --       (And.intro (And.left h1) (And.intro h3 (Or.inl (And.right h2))))
 --       (And.intro (And.intro (And.left h2) (And.right h1)) (Or.inl (And.right h2))))
 -- Test cases mixing proof reconstuction for conjunction and disjunction based on multiple premises.
-#testOptimize [ "HypReduction_54" ]
+#testOptimize [ "HypReduction_54", proof ]
   ∀ (a b c d e p q : Prop) (f : (a ∧ (p ∧ (e ∨ c))) ∧ ((q ∨ c) ∧ (d ∧ b)) → Prop)
     (_ : a ∧ d) (_ : c ∧ b) (h : (a ∧ (p ∧ (e ∨ c))) ∧ ((q ∨ c) ∧ (d ∧ b))), f h ===>
   ∀ (a b c d e p q : Prop) (f : (a ∧ (p ∧ (c ∨ e))) ∧ ((b ∧ d) ∧ (c ∨ q)) → Prop)
@@ -508,7 +508,7 @@ namespace Test.HypReduction
 --       (And.intro (And.intro h2 (And.right h3)) (And.intro (And.left h3) (And.right h1)))
 --       (Or.inr (And.intro (And.left h3) (And.intro (And.right h3) (And.right h1))))))
 -- Test cases mixing proof reconstuction for conjunction and disjunction based on multiple premises.
-#testOptimize [ "HypReduction_55" ]
+#testOptimize [ "HypReduction_55", proof ]
   ∀ (a b c d e p q : Prop) (f : (a ∧ p) ∧ ((q ∨ (c ∧ (e ∧ d))) ∧ ((d ∧ b) ∧ (e ∧ c))) → Prop)
     (_ : a ∧ e) (_ : b) (_ : c ∧ d) (h : (a ∧ p) ∧ ((q ∨ (c ∧ (e ∧ d))) ∧ ((d ∧ b) ∧ (e ∧ c)))), f h ===>
   ∀ (a b c d e p q : Prop) (f : (a ∧ p) ∧ (((b ∧ d) ∧ (c ∧ e)) ∧ (q ∨ (c ∧ (d ∧ e)))) → Prop)
@@ -545,7 +545,7 @@ namespace Test.HypReduction
 --        (And.intro (And.left h3) (And.intro h2 (by rfl)))
 --        (Or.inr (And.intro (And.left h1) (Or.inl (And.right h1)))))
 -- Test cases mixing proof reconstuction for conjunction and disjunction based on multiple premises.
-#testOptimize [ "HypReduction_57" ] (norm-result: 1)
+#testOptimize [ "HypReduction_57", proof ] (norm-result: 1)
   ∀ (a c d e p q : Prop) (x : Nat) (f : (y : Nat) → (a ∧ (y = 2 ∧ (c ∧ d))) ∧ (p ∨ (e ∧ (y = 2 ∨ q))) → Prop)
     (_ : q ∧ e) (_ : c ∧ d) (h : (a ∧ (x = 2 ∧ (c ∧ d))) ∧ (p ∨ (e ∧ (x = 2 ∨ q)))), f x h ===>
   ∀ (a c d e p q : Prop) (x : Nat) (f : (y : Nat) → (a ∧ ((c ∧ d) ∧ 2 = y)) ∧ (p ∨ (e ∧ (q ∨ 2 = y))) → Prop)
@@ -580,7 +580,7 @@ namespace Test.HypReduction
 --          (And.intro h4 (And.intro h2 (of_decide_eq_true rfl)))
 --          (Or.inr (And.intro (And.left h1) (Or.inl (And.right h1)))))
 -- Test cases mixing proof reconstuction on multiple premises with constant propagation for LT.lt on Int
-#testOptimize [ "HypReduction_60" ] (norm-result: 1)
+#testOptimize [ "HypReduction_60", proof ] (norm-result: 1)
   ∀ (a c d e p q : Prop) (x y : Int) (f : (x : Int) → (y : Int) → (a ∧ (x < y ∧ (c ∧ d))) ∧ (p ∨ (e ∧ (x < y ∨ q))) → Prop)
     (_ : q ∧ e) (_ : c ∧ d) (_ : x = 5 ∧ y = 10) (h : (a ∧ (x < y ∧ (c ∧ d))) ∧ (p ∨ (e ∧ (x < y ∨ q)))), f x y h ===>
   ∀ (a c d e p q : Prop) (x y : Int) (f : (x : Int) → (y : Int) → (a ∧ ((c ∧ d) ∧ x < y)) ∧ (p ∨ (e ∧ (q ∨ x < y))) → Prop)
@@ -616,7 +616,7 @@ namespace Test.HypReduction
 --          (And.intro h4 (And.intro h2 (of_decide_eq_true rfl)))
 --          (Or.inr (And.intro (And.left h1) (Or.inl (And.right h1)))))
 -- Test cases mixing proof reconstuction on multiple premises with constant propagation for LT.lt on Nat
-#testOptimize [ "HypReduction_63" ] (norm-result: 1)
+#testOptimize [ "HypReduction_63", proof ] (norm-result: 1)
   ∀ (a c d e p q : Prop) (x y : Nat) (f : (x : Nat) → (y : Nat) → (a ∧ (x < y ∧ (c ∧ d))) ∧ (p ∨ (e ∧ (x < y ∨ q))) → Prop)
     (_ : q ∧ e) (_ : c ∧ d) (_ : x = 5 ∧ y = 10) (h : (a ∧ (x < y ∧ (c ∧ d))) ∧ (p ∨ (e ∧ (x < y ∨ q)))), f x y h ===>
   ∀ (a c d e p q : Prop) (x y : Nat) (f : (x : Nat) → (y : Nat) → (a ∧ ((c ∧ d) ∧ x < y)) ∧ (p ∨ (e ∧ (q ∨ x < y))) → Prop)
@@ -652,7 +652,7 @@ namespace Test.HypReduction
 --           (And.intro h4 (And.intro h2 (of_decide_eq_true rfl)))
 --           (Or.inr (And.intro (And.left h1) (Or.inl (And.right h1)))))
 -- Test cases mixing proof reconstuction on multiple premises with constant propagation for LT.lt on String
-#testOptimize [ "HypReduction_65" ]
+#testOptimize [ "HypReduction_65", proof ]
   ∀ (a c d e p q : Prop) (x y : String) (f : (x : String) → (y : String) → (a ∧ (x < y ∧ (c ∧ d))) ∧ (p ∨ (e ∧ (x < y ∨ q))) → Prop)
     (_ : q ∧ e) (_ : c ∧ d) (_ : x = "aa" ∧ y = "bb") (h : (a ∧ (x < y ∧ (c ∧ d))) ∧ (p ∨ (e ∧ (x < y ∨ q)))), f x y h ===>
   ∀ (a c d e p q : Prop) (x y : String) (f : (x : String) → (y : String) → (a ∧ ((c ∧ d) ∧ x < y)) ∧ (p ∨ (e ∧ (q ∨ x < y))) → Prop)
