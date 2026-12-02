@@ -703,6 +703,20 @@ elab "eqStrConstructor_4" : term => return eqStrConstructor_4
 #testOptimize [ "ForallEq_5", proof ] (∀ (y x : Int), x > y) = (∀ (x y : Int), x > y) ===>
                                (∀ (x y : Int), y < x) = (∀ (y x : Int), y < x)
 
+-- (∀ (a b : Prop), a → True → b) = ∀ (a b : Prop), a → a → (a ∧ b) ===> True
+-- NOTE: the `True` binder is dropped before being opened
+#testOptimize [ "ForallEq_6", proof ]
+  (∀ (a b : Prop), a → True → b) = ∀ (a b : Prop), a → a → (a ∧ b) ===> True
+
+-- (∀ (a b : Prop), a → a → (a ∧ b)) = ∀ (a b : Prop), a → True → b ===> True
+#testOptimize [ "ForallEq_7", proof ]
+  (∀ (a b : Prop), a → a → (a ∧ b)) = ∀ (a b : Prop), a → True → b ===> True
+
+-- (∀ (a b : Prop), a → False → b) = ∀ (a b : Prop), a → False → (a ∧ b) ===> True
+-- NOTE: each side is reduced to `True` by a step on its `False` binder
+#testOptimize [ "ForallEq_8", proof ]
+  (∀ (a b : Prop), a → False → b) = ∀ (a b : Prop), a → False → (a ∧ b) ===> True
+
 -- (∀ (x : Int), fun (h : Int) => x > 10 = fun (h : Int) => x > 10) ===> True
 #testOptimize [ "LambdaEq_1", proof ] ∀ (x : Int), (fun (_h : Int) => x > 10) = (fun (_h : Int) => x > 10) ===> True
 

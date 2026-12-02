@@ -16,6 +16,9 @@ namespace Test.ReconstructLT
 -- ∀ (a : Int), a < a ===> False
 #testOptimize [ "LtSelfInt", proof ] ∀ (a : Int), a < a ===> False
 
+-- ∀ (a : Bool), a < a ===> False
+#testOptimize [ "LtSelfBool", proof ] ∀ (a : Bool), a < a ===> False
+
 /-! Constant fold `N1 < N2 ==> N1 "<" N2`. -/
 
 -- (2 < 5) = True ===> True

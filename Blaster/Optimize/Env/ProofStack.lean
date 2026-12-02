@@ -16,12 +16,14 @@ def modifyProofEnv (f : ProofEnv → ProofEnv) : TranslateEnvT Unit :=
 /-- Push a proof step onto the appropriate proof stack.
     When optimizing a recursive function body, steps go to `localProofStack`;
     otherwise they go to the global `proofStack`.
-    A rewrite step records the binders open when it is pushed. -/
+    A rewrite, resolve or eta step records the binders open when it is pushed. -/
 @[always_inline, inline]
 def pushProofStep (step : ProofStep) : TranslateEnvT Unit :=
   modifyProofEnv fun p =>
     let step := match step with
       | .rewrite pf symm _ => .rewrite pf symm p.openBinders
+      | .resolve f ps n _ => .resolve f ps n p.openBinders
+      | .eta f ps n _ => .eta f ps n p.openBinders
       | s => s
     if p.optimizeRecFunBody then { p with localProofStack := p.localProofStack.push step }
     else { p with proofStack := p.proofStack.push step }
@@ -72,10 +74,12 @@ def exitRecFunBody : TranslateEnvT Unit :=
     | (l, b) :: ctx => { p with localProofStack := l, optimizeRecFunBody := b, recFunBodyCtx := ctx }
     | [] => p
 
-/-- Discard the proof steps and the binders recorded so far (e.g., during cache initialization). -/
+/-- Discard the proof steps and the binders recorded so far (e.g., during cache initialization).
+    Also record `input` as the expression to be optimized. -/
 @[always_inline, inline]
-def clearProofStacks : TranslateEnvT Unit :=
-  modifyProofEnv fun p => { p with proofStack := #[], localProofStack := #[], optBinders := {} }
+def clearProofStacks (input : Expr) : TranslateEnvT Unit :=
+  modifyProofEnv fun p =>
+    { p with proofStack := #[], localProofStack := #[], optBinders := {}, input }
 
 /-- Record a goal binder FVarId created during optimization, or `none` for a goal binder dropped
     before it is opened, in `optBinders.rhs` when `rhs`. -/
@@ -84,6 +88,11 @@ def pushOptBinder (id? : Option FVarId) (rhs : Bool) : TranslateEnvT Unit :=
   modifyProofEnv fun p =>
     if rhs then { p with optBinders.rhs := p.optBinders.rhs.push id? }
     else { p with optBinders.goal := p.optBinders.goal.push id? }
+
+/-- Record the opened binder `x` that the COI rule eliminates. -/
+@[always_inline, inline]
+def pushEliminatedBinder (x : FVarId) : TranslateEnvT Unit :=
+  modifyProofEnv fun p => { p with optBinders.eliminated := p.optBinders.eliminated.push x }
 
 /-- Record a binder the optimizer opens. -/
 @[always_inline, inline]

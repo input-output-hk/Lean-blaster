@@ -179,6 +179,7 @@ def optimizeForall (n : Expr) (t : Expr) (b : Expr) (s : Option CtxScope) (isPro
       -- when no instance is built here the replay synthesizes `Nonempty t`
       let inst ← nullaryCtorNonempty? u t
       pushProofStep (.rewrite (mkAppN (mkConst ``Blaster.forall_coi [u]) (#[t, b] ++ inst.toArray)))
+    if let .fvar x := n then pushEliminatedBinder x
     return b
   return imp
 

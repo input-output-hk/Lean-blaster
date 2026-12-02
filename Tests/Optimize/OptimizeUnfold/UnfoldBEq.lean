@@ -120,11 +120,11 @@ variable (c : Nat)
 /-! Test cases to validate when `BEq.beq` must be unfolded (i.e., for user defined types) -/
 
 -- ∀ (α : Type) (x y : List α), [BEq α] → x == y ===> ∀ (α : Type) (x y : List α), [BEq α] → true = (List.beq x y)
-#testOptimize [ "UnfoldNonOpaqueBEq_1"] ∀ (α : Type) (x y : List α), [BEq α] → x == y ===>
+#testOptimize [ "UnfoldNonOpaqueBEq_1", proof ] ∀ (α : Type) (x y : List α), [BEq α] → x == y ===>
                                         ∀ (α : Type) (x y : List α), [BEq α] → true = (List.beq x y)
 
 -- ∀ (α : Type) (x y : List α), [BEq α] → x != y ===> ∀ (α : Type) (x y : List α), [BEq α] → false = List.beq x y
-#testOptimize [ "UnfoldNonOpaqueBEq_2"] ∀ (α : Type) (x y : List α), [BEq α] → x != y ===>
+#testOptimize [ "UnfoldNonOpaqueBEq_2", proof ] ∀ (α : Type) (x y : List α), [BEq α] → x != y ===>
                                         ∀ (α : Type) (x y : List α), [BEq α] → false = List.beq x y
 
 inductive Color where
@@ -145,10 +145,10 @@ instance instBEqColor : BEq Color where
   beq a b := color_beq a b
 
 -- ∀ (x y : Color), x == y ===> ∀ (x y : Color), true = color_beq x y
-#testOptimize [ "UnfoldNonOpaqueBEq_3"] ∀ (x y : Color), x == y ===> ∀ (x y : Color), true = color_beq x y
+#testOptimize [ "UnfoldNonOpaqueBEq_3", proof ] ∀ (x y : Color), x == y ===> ∀ (x y : Color), true = color_beq x y
 
 -- ∀ (x y : Color), x != y ===> ∀ (x y : Color), false = color_beq x y
-#testOptimize [ "UnfoldNonOpaqueBEq_4"] ∀ (x y : Color), x != y ===> ∀ (x y : Color), false = color_beq x y
+#testOptimize [ "UnfoldNonOpaqueBEq_4", proof ] ∀ (x y : Color), x != y ===> ∀ (x y : Color), false = color_beq x y
 
 
 /-! Test cases to validate when `BEq.beq must not be unfolded -/
@@ -194,6 +194,36 @@ instance instBEqColor : BEq Color where
 -- ∀ (s t : String), s != t ===> ∀ (s t : String), ¬ (s = t)
 -- NOTE: `false = (a == b)` is reduced to `¬ (a = b)`
 #testOptimize [ "BEqNotUnfolded_10", proof ] ∀ (s t : String), s != t ===> ∀ (s t : String), ¬ (s = t)
+
+structure PairBool where (a : Nat) (b : Bool) deriving BEq
+
+-- ∀ (p q : PairBool × Nat) (x : Nat × Nat), (p == q) = (p == q) ∧ (x == x) = true ===> True
+-- NOTE: `BEq` kept on `Nat × Nat` and unfolded on `PairBool × Nat`, through the same instance
+#testOptimize [ "BEqNotUnfolded_11", proof ]
+  ∀ (p q : PairBool × Nat) (x : Nat × Nat), (p == q) = (p == q) ∧ (x == x) = true ===> True
+
+-- ∀ (xs : List Nat),
+--   (∀ (α : Type) [BEq α] (ys : List α), (ys == ys) = (ys == ys)) ∧ (xs == xs) = true ===> True
+-- NOTE: `BEq` kept on `List Nat` and unfolded on `List α` below the binder `α`
+#testOptimize [ "BEqNotUnfolded_12", proof ]
+  ∀ (xs : List Nat), (∀ (α : Type) [BEq α] (ys : List α), (ys == ys) = (ys == ys)) ∧
+    (xs == xs) = true ===> True
+
+inductive Tri where | r | g | b
+def triEqB : Tri → Tri → Bool
+  | .r, .r => true | .g, .g => true | .b, .b => true | _, _ => false
+instance instBEqTri : BEq Tri := ⟨triEqB⟩
+instance : LawfulBEq Tri where
+  eq_of_beq := by intro a b h; cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+  rfl := by intro a; cases a <;> rfl
+def triBEq2 : BEq Tri := ⟨fun a b => triEqB a b⟩
+
+-- ∀ (p q x : Tri),
+--   (@BEq.beq Tri triBEq2 p q) = (@BEq.beq Tri triBEq2 p q) ∧ (x == x) = true ===> True
+-- NOTE: lawful `BEq` on `Tri` kept and another `BEq` instance on `Tri` unfolded
+#testOptimize [ "BEqNotUnfolded_13", proof ]
+  ∀ (p q x : Tri), (@BEq.beq Tri triBEq2 p q) = (@BEq.beq Tri triBEq2 p q) ∧ (x == x) = true
+  ===> True
 
 
 end Tests.UnfoldBEq

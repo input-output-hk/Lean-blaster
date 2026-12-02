@@ -177,14 +177,15 @@ partial def normNatLitAndLambdaBeta (e : Expr) : MetaM Expr := do
     `Meta.check` and has the goal type. Returns the failure reason, if any. -/
 private def checkReconstruction (inputExpr : Expr) (expected : Expr)
     (proofStack : Array Blaster.Optimize.ProofStep)
-    (optBinders rhsBinders : Array (Option FVarId)) : TermElabM (Option MessageData) := do
+    (optBinders rhsBinders : Array (Option FVarId)) (eliminated : Array FVarId) :
+    TermElabM (Option MessageData) := do
   let optimizerClosed := expected.isConstOf ``True
   let goalType ← if optimizerClosed then pure inputExpr else mkEq inputExpr expected
   let rhsBinders := if optimizerClosed then rhsBinders else #[]
   try
     let pf ← instantiateMVars
-      (← proveGoalByProofStack goalType proofStack optBinders rhsBinders optimizerClosed
-        (admit := false))
+      (← proveGoalByProofStack goalType proofStack optBinders rhsBinders eliminated
+        optimizerClosed (admit := false))
     if pf.hasMVar then return some m!"the proof term has unassigned metavariables"
     let lctx ← getLCtx
     if (collectFVars {} pf).fvarIds.any (fun f => !lctx.contains f) then
@@ -218,8 +219,11 @@ def testOptimizeImp : CommandElab := fun stx => do
           setNGen { namePrefix := ← mkFreshId }
           let proofStack := env.proofEnv.proofStack
           let optBinders := env.proofEnv.optBinders.goal
-          match ← checkReconstruction inputExpr expected proofStack optBinders
-              env.proofEnv.optBinders.rhs with
+          -- NOTE: section variable types are instantiated, as the kernel check of a step does not
+          -- read assigned metavariables
+          match ← withLCtx (← instantiateLCtxMVars (← getLCtx)) (← getLocalInstances) do
+              checkReconstruction inputExpr expected proofStack optBinders
+                env.proofEnv.optBinders.rhs env.proofEnv.optBinders.eliminated with
           | none => logInfo f!"{name} ✅ Success! [proof ✓]"
           | some msg => logError m!"{name} ❌ Failure! : proof reconstruction failed\n  {msg}"
         else

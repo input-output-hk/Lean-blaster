@@ -119,7 +119,7 @@ namespace Tests.UnfoldITE
 --        (List.Lex (λ a b => LT.lt a b) x y)
 --        (fun _h : (List.Lex (λ a b => LT.lt a b) x y) => x)
 --        (fun _h : ¬ (List.Lex (λ a b => LT.lt a b) x y) => y)
-#testOptimize [ "IteNotUnfolded_9" ]
+#testOptimize [ "IteNotUnfolded_9", proof ]
  ∀ (α : Type) (x y : List α), [LT α] → [DecidableLT (List α)] → (if x < y then x else y) = y ===>
  ∀ (α : Type) (x y : List α), [LT α] →
    y = Blaster.dite'

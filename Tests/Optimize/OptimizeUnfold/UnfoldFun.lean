@@ -57,6 +57,33 @@ def natGe (x y : Nat) : Prop := x ≥ y
 #testOptimize [ "UnfoldNonRecFunHyp_5", proof ] ∀ (x y : Nat), natGe x y → x ≥ y ===> True
 
 
+/-! Test cases to validate unfolding of class functions through their instance. -/
+
+-- ∀ (xs : List Nat) (h : 0 < xs.length), xs[0]'h ≥ 0 ===> True
+#testOptimize [ "UnfoldInstFun_1", proof ]
+  ∀ (xs : List Nat) (h : 0 < xs.length), xs[0]'h ≥ 0 ===> True
+
+structure Pt where x : Nat
+def Pt.add (a b : Pt) : Pt := ⟨a.x + b.x⟩
+instance : Add Pt := ⟨Pt.add⟩
+
+-- ∀ (a b : Pt), a + b = b + a ===> True
+-- Test case: `HAdd.hAdd` resolved to `Add.add`, then to `Pt.add`
+#testOptimize [ "UnfoldInstFun_2", proof ] ∀ (a b : Pt), a + b = b + a ===> True
+
+structure PtC where x : Nat
+instance : Add PtC := ⟨fun a b => ⟨b.x + a.x⟩⟩
+
+-- ∀ (a b : PtC), a + b = ⟨a.x + b.x⟩ ===> True
+-- Test case: `HAdd.hAdd` resolved to the constructor application of the instance
+#testOptimize [ "UnfoldInstFun_3", proof ] ∀ (a b : PtC), a + b = ⟨a.x + b.x⟩ ===> True
+
+-- ∀ (a b : Pt), (∀ (α : Type) [Inhabited α], a + b = b + a) ∧ a + b = b + a ===> True
+-- Test case: `HAdd.hAdd` resolved below an `Inhabited` instance binder and reused outside it
+#testOptimize [ "UnfoldInstFun_4", proof ]
+  ∀ (a b : Pt), (∀ (α : Type) [Inhabited α], a + b = b + a) ∧ a + b = b + a ===> True
+
+
 /-! Test cases to validate unfolding of recursive functions only when reduced to a constant value. -/
 
 -- List.length List.nil ===> 0
@@ -72,7 +99,7 @@ def natGe (x y : Nat) : Prop := x ≥ y
 #testOptimize [ "UnfoldRecFun_4", proof ] ∀ (a b c : Nat), List.drop 10 [a, b, c] = List.nil ===> True
 
 -- ∀ (x : List Nat) (n : Nat), List.length (n :: x) = List.length x + 1 ===> True
-#testOptimize [ "UnfoldRecFun_5" ] ∀ (x : List Nat) (n : Nat), List.length (n :: x) = (List.length x + 1) ===> True
+#testOptimize [ "UnfoldRecFun_5", proof ] ∀ (x : List Nat) (n : Nat), List.length (n :: x) = (List.length x + 1) ===> True
 
 
 -- ∀ (a b c : Int), List.map Int.neg [a, b, c] = [Int.neg a, Int.neg b, Int.neg c] ===> True

@@ -28,10 +28,10 @@ namespace Tests.UnfoldRelationalOp
 #testOptimize ["RelOpNotUnfolded_4", proof] ∀ (x y : Nat), x ≥ y ===> ∀ (x y : Nat), ¬ x < y
 
 -- ∀ (a b : Bool), a ≤ b ===> ∀ (a b : Bool), ¬ b < a
-#testOptimize [ "RelOpNotUnfolded_5" ] ∀ (a b : Bool), a ≤ b ===> ∀ (a b : Bool), ¬ b < a
+#testOptimize [ "RelOpNotUnfolded_5", proof ] ∀ (a b : Bool), a ≤ b ===> ∀ (a b : Bool), ¬ b < a
 
 -- ∀ (a b : Bool), a ≥ b ===> ∀ (a b : Bool), ¬ a < b
-#testOptimize [ "RelOpNotUnfolded_6" ] ∀ (a b : Bool), a ≥ b ===> ∀ (a b : Bool), ¬ a < b
+#testOptimize [ "RelOpNotUnfolded_6", proof ] ∀ (a b : Bool), a ≥ b ===> ∀ (a b : Bool), ¬ a < b
 
 -- ∀ (α : Type) (x y : α), [LE α] → x ≤ y ===> ∀ (α : Type) (x y : α), [LE α] → x ≤ y
 #testOptimize [ "RelOpNotUnfolded_7", proof ]  ∀ (α : Type) (x y : α), [LE α] → x ≤ y ===> ∀ (α : Type) (x y : α), [LE α] → x ≤ y

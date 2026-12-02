@@ -822,14 +822,26 @@ inductive ProofStep where
   /-- Unfolding of the non-recursive definition `n`, replayed by delta on every occurrence
       in the target and the hypotheses. -/
   | unfold (n : Name)
+  /-- Instance resolution of the class function `f` applied to `params` (its class parameters and
+      instance), for the applications of `f` with `arity` arguments.
+      `binders` are the binders open when the step was pushed, innermost first. -/
+  | resolve (f : Name) (params : Array Expr) (arity : Nat) (binders : List OpenBinder := [])
+  /-- Eta-expansion of the applications of `f` (a constant or an fvar) with `arity` arguments,
+      the first ones being `params` (none when `f` is not a class function).
+      `binders` are the binders open when the step was pushed, innermost first.
+      NOTE: an fvar `f` bound inside the term matches nothing. -/
+  | eta (f : Expr) (params : Array Expr) (arity : Nat) (binders : List OpenBinder := [])
 deriving Repr
 
 /-- The goal binders the optimizer opens (see `goalSpineSide?`), in the order it opens them:
     those of the right operand of an `Eq` that is the goal body in `rhs`, the others in `goal`.
-    A goal binder that a rule drops before it is opened holds its position with `none`. -/
+    A goal binder that a rule drops before it is opened holds its position with `none`.
+    A forall tail served from the optimizer's cache records nothing.
+    `eliminated` holds the opened binders eliminated by the COI rule (goal binders or not). -/
 structure OptBinders where
   goal : Array (Option FVarId) := #[]
   rhs : Array (Option FVarId) := #[]
+  eliminated : Array FVarId := #[]
 
 /-- Type defining the proof reconstruction state. Proof emission writes only here,
     so that it leaves the optimizer state (`OptimizeEnv`) unchanged (see `Env/ProofStack.lean`). -/
@@ -854,6 +866,9 @@ structure ProofEnv where
       optimizer-context variables to goal-context variables during proof replay. -/
   optBinders : OptBinders
 
+  /-- Expression given to `Optimize.mainAux`. `optBinders.goal` starts with its head binders. -/
+  input : Expr
+
   /-- The binders open, innermost first, recorded in every rewrite step. -/
   openBinders : List OpenBinder
 
@@ -869,6 +884,7 @@ instance : Inhabited ProofEnv where
       optimizeRecFunBody := false,
       recFunBodyCtx := [],
       optBinders := {},
+      input := default,
       openBinders := [],
       eqProofMap := ContextMap.empty
     }

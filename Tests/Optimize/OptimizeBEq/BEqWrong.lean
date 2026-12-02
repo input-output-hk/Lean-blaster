@@ -65,15 +65,15 @@ instance instBEqColor : BEq Color where
 -/
 
 -- x == Color.red Color.transparent ===> color_beq x Color.red Color.transparent
-#testOptimize [ "BEqWrongUnchanged_1" ] ∀ (x : Color), (x == (Color.red Color.transparent)) ===>
+#testOptimize [ "BEqWrongUnchanged_1", proof ] ∀ (x : Color), (x == (Color.red Color.transparent)) ===>
                                         ∀ (x : Color), true = (color_beq x (Color.red Color.transparent))
 
 -- x == x ===> color_beq x x
-#testOptimize [ "BEqWrongUnchanged_2" ] ∀ (x : Color), x == x ===>
+#testOptimize [ "BEqWrongUnchanged_2", proof ] ∀ (x : Color), x == x ===>
                                         ∀ (x : Color), true = color_beq x x
 
 -- x == y ===> color_beq x y
-#testOptimize [ "BEqWrongUnchanged_3" ] ∀ (x y : Color), x == y ===>
+#testOptimize [ "BEqWrongUnchanged_3", proof ] ∀ (x y : Color), x == y ===>
                                         ∀ (x y : Color), true = color_beq x y
 
 end Test.BEqWrong

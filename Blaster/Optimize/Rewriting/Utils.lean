@@ -2,6 +2,8 @@ import Lean
 import Blaster.Optimize.Lemmas.LemmasITE
 import Blaster.Optimize.Telescope
 import Blaster.Optimize.Lemmas.LemmasBool
+import Blaster.Optimize.Lemmas.LemmasInt
+import Blaster.Optimize.Lemmas.LemmasNat
 
 open Lean Meta Declaration
 
@@ -757,6 +759,43 @@ def pushUnfoldProofStep (f : Expr) : TranslateEnvT Unit := do
   if n == ``Int.sub then return ()
   pushProofStep (.unfold n)
 
+/-- Return `some (fn, ps)` only when `f := Expr.const fn _` is a projection function (e.g., a class
+    function) and `ps`, its parameters followed by its instance (or structure), are among `args`.
+    Otherwise `none`.
+-/
+def classFunParams? (f : Expr) (args : Array Expr) :
+    TranslateEnvT (Option (Name × Array Expr)) := do
+  let Expr.const fn _ := f | return none
+  let some info := (← getEnv).getProjectionFnInfo? fn | return none
+  if args.size ≤ info.numParams then return none
+  return some (fn, args.extract 0 (info.numParams + 1))
+
+/-- Push the step resolving the instance of the class function `f` applied to `args`,
+    with the parameters given by `classFunParams?` and the number of `args`.
+-/
+def pushResolveProofStep (f : Expr) (args : Array Expr) : TranslateEnvT Unit := do
+  let some (fn, ps) ← classFunParams? f args | return ()
+  pushProofStep (.resolve fn ps args.size)
+
+/-- Return the steps of `n ==> normConst n`, in stack order, for an unapplied opaque function `n`
+    normalized to a lambda by `normConst`. Otherwise `#[]`. -/
+def unappliedConstSteps (n : Name) : Array Expr :=
+  match n with
+  | ``Nat.pred => #[mkConst ``Blaster.nat_pred_equiv]
+  | ``Nat.succ => #[mkConst ``Blaster.nat_succ_equiv]
+  | ``Nat.le => #[mkConst ``Blaster.nat_le_eq_le, mkConst ``Blaster.nat_le_fun_eq]
+  | ``Nat.ble => #[mkConst ``Blaster.nat_ble_equiv]
+  | ``Nat.beq => #[mkConst ``Blaster.nat_beq_eq_beq]
+  | ``Int.negSucc => #[mkConst ``Blaster.int_negSucc_fun_eq]
+  | ``Int.le => #[mkConst ``Blaster.int_le_eq_le, mkConst ``Blaster.int_le_fun_eq]
+  | _ => #[]
+
+/-- Push the steps of `unappliedConstSteps n` when `n` is not the head of an application. -/
+@[always_inline, inline]
+def pushUnappliedConstSteps (n : Name) : TranslateEnvT Unit := do
+  unless (← isInFunApp) do
+    for h in unappliedConstSteps n do pushProofStep (.rewrite h)
+
 /-- Push the step moving the context `g : α → β` into the branches of a `Blaster.dite'` on `c`
     (see `Blaster.apply_dite'`). `α` and `β` must be closed types.
 -/
@@ -788,7 +827,7 @@ def telescopeHasLooseBVar (t : Expr) (i : Nat) : Bool :=
      - f is not a class constraint
      - f is not an undefined type class function
      - f is not a match application
-    [proof: unfold step, see `pushUnfoldProofStep`, none for an instance class function]
+    [proof: unfold step, see `pushUnfoldProofStep`, resolve step, see `pushResolveProofStep`]
 -/
 def getUnfoldFunDef? (f: Expr) (args: Array Expr) : TranslateEnvT (Option BetaLambdaResult) := do
  if (← isNotFoldable f args) then return none
@@ -804,6 +843,7 @@ def getUnfoldFunDef? (f: Expr) (args: Array Expr) : TranslateEnvT (Option BetaLa
       if Expr.isProj f' then
         match ← getFunBody (← instantiateSharedMVars f') with
         | some fbody' =>
+           pushResolveProofStep f args
            let betaRes' ← betaLambdaEnv fbody' reduced.getAppArgs
            return some { betaRes' with prevMVarIdDecls := betaRes.prevMVarIdDecls ++ betaRes'.prevMVarIdDecls}
         | none =>
