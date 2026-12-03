@@ -114,7 +114,7 @@ namespace Tests.ConstFunProp
 
 
 -- ∀ (c : Bool) (w x y z : Int), List.length (if c then [w, x, y] else [y, z]) > 0 ===> True
-#testOptimize [ "IteOverFun_6" ]
+#testOptimize [ "IteOverFun_6", proof ]
   ∀ (c : Bool) (w x y z : Int), List.length (if c then [w, x, y] else [y, z]) > 0 ===> True
 
 -- ∀ (c : Prop) (xs : List Int) (w x y : Int), [Decidable c] →

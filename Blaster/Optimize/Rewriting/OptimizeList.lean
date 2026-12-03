@@ -2,6 +2,7 @@ import Lean
 import Blaster.Optimize.Expr
 import Blaster.Optimize.Env
 import Blaster.Optimize.Lemmas.LemmasNat
+import Blaster.Optimize.Lemmas.LemmasList
 
 open Lean Meta Elab
 
@@ -102,8 +103,14 @@ def optimizeListGet (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
  let op1 := args[0]!
  let op2 := args[1]!
  let op3 := args[2]!
- if let some u := isNilList? op2 then return (← mkOptionExpr op1 u none)
- if let some r ← isListNCtor? f op1 op2 op3 then return r
+ let e ← mkApp3Expr f op1 op2 op3
+ if let some u := isNilList? op2 then
+    let r ← mkOptionExpr op1 u none
+    pushFoldStep (← inferTypeEnv e) e r
+    return r
+ if let some r ← isListNCtor? f op1 op2 op3 then
+    pushFoldStep (← inferTypeEnv e) e r
+    return r
  if let some r ← isUnfoldListIdx? f op1 op2 op3 then return r
  mkApp3Expr f op1 op2 op3
 
@@ -139,7 +146,7 @@ def cstListAppend? (f lsort list1 list2 : Expr) : TranslateEnvT (Option Expr) :=
    Assume that f = Expr.const ``List.append.
    Optimization are not applied when args.size ≠ 3 (e.g., List.append as HOF)
 -/
-def optimizeListAppend (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
+def optimizeListAppend (f : Expr) (u : List Level) (args : Array Expr) : TranslateEnvT Expr := do
  if args.size != 3 then return ← mkAppNExpr f args
  -- args[0] list sort
  -- args[1] list argument
@@ -147,9 +154,16 @@ def optimizeListAppend (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
  let op1 := args[0]!
  let op2 := args[1]!
  let op3 := args[2]!
- if isNilList op2 then return op3
- if isNilList op3 then return op2
- if let some r ← cstListAppend? f op1 op2 op3 then return r
+ let e ← mkApp3Expr f op1 op2 op3
+ if isNilList op2 then
+    pushFoldStep (← inferTypeEnv e) e op3
+    return op3
+ if isNilList op3 then
+    pushProofStep (.rewrite (mkApp2 (mkConst ``List.append_nil u) op1 op2))
+    return op2
+ if let some r ← cstListAppend? f op1 op2 op3 then
+    pushFoldStep (← inferTypeEnv e) e r
+    return r
  mkApp3Expr f op1 op2 op3
 
 
@@ -183,7 +197,7 @@ def cstListReverse? (f lsort slist alist : Expr): TranslateEnvT (Option Expr) :=
    Assume that f = Expr.const ``List.reverseAux.
    Optimization are not applied when args.size ≠ 3 (e.g., List.reverse as HOF)
 -/
-def optimizeListReverseAux (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
+def optimizeListReverseAux (f : Expr) (u : List Level)(args : Array Expr) : TranslateEnvT Expr := do
  if args.size != 3 then return ← mkAppNExpr f args
  -- args[0] list sort
  -- args[1] list argument
@@ -191,8 +205,13 @@ def optimizeListReverseAux (f : Expr) (args : Array Expr) : TranslateEnvT Expr :
  let op1 := args[0]!
  let op2 := args[1]!
  let op3 := args[2]!
- if isNilList op2 then return op3
- if let some r ← cstListReverse? f op1 op2 op3 then return r
+ let e ← mkApp3Expr f op1 op2 op3
+ if isNilList op2 then
+    pushProofStep (.rewrite (mkApp2 (mkConst ``List.reverse_nil u) op1 op2))
+    return op3
+ if let some r ← cstListReverse? f op1 op2 op3 then
+    pushFoldStep (← inferTypeEnv e) e r
+    return r
  mkApp3Expr f op1 op2 op3
 
 
@@ -207,9 +226,13 @@ def optimizeListReverseAux (f : Expr) (args : Array Expr) : TranslateEnvT Expr :
 -/
 @[always_inline, inline]
 def cstListLength? (f lsort slist : Expr): TranslateEnvT (Option Expr) := do
+ let Expr.const _ u := f | return none
  let rec visit (rlist : Expr) (nbElem : Nat) : TranslateEnvT (Option Expr) := do
   match rlist with
-  | Expr.app (Expr.const ``List.nil _) _ => mkNatLitExpr nbElem
+  | Expr.app (Expr.const ``List.nil _) _ =>
+    let r ← mkNatLitExpr nbElem
+    pushFoldStep (← mkNatType) (← mkApp2Expr f lsort slist) r
+    return r
   | Expr.app (Expr.app (Expr.app (Expr.const ``List.cons _) _) _a) as =>
        visit as (nbElem + 1)
   | _ => if nbElem == 0 then return none
@@ -220,7 +243,9 @@ def cstListLength? (f lsort slist : Expr): TranslateEnvT (Option Expr) := do
              let h := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) (mkApp2 f lsort slist)
              pushProofStep
                (.rewrite (mkApp5 (mkConst ``Blaster.list_length_cons_eq us) lsort slist rlist n h))
-           mkApp2Expr (← mkNatAddOp) (← mkNatLitExpr nbElem) (← mkApp2Expr f lsort rlist)
+           let r ← mkApp2Expr (← mkNatAddOp) (← mkNatLitExpr nbElem) (← mkApp2Expr f lsort rlist)
+           pushProofStep (.rewrite (mkApp3 (mkConst ``Blaster.list_length_take_drop u) lsort (← mkNatLitExpr nbElem) slist))
+           return r
  visit slist 0
 
 /-- Apply the following simplification/normalization rules on `List.length` :
@@ -236,7 +261,10 @@ def optimizeListLength (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
  -- args[1] list argument
  let op1 := args[0]!
  let op2 := args[1]!
- if isNilList op2 then return ← mkNatLitExpr 0
+ if isNilList op2 then
+    let r ← mkNatLitExpr 0
+    pushFoldStep (← mkNatType) (← mkApp2Expr f op1 op2) r
+    return r
  if let some r ← cstListLength? f op1 op2 then return r
  mkApp2Expr f op1 op2
 
@@ -290,9 +318,17 @@ def optimizeListTake (f : Expr) (u : List Level) (args : Array Expr) : Translate
  let op1 := args[0]!
  let op2 := args[1]!
  let op3 := args[2]!
- if isNilList op3 then return op3
- if isZeroNat op2 then return ← mkListNil u op1
- if let some r ← cstListTake? f op1 op2 op3 u then return r
+ let e ← mkApp3Expr f op1 op2 op3
+ if isNilList op3 then
+    pushProofStep (.rewrite (mkApp2 (mkConst ``List.take_nil u) op1 op2))
+    return op3
+ if isZeroNat op2 then
+    let r ← mkListNil u op1
+    pushFoldStep (← inferTypeEnv e) e r
+    return r
+ if let some r ← cstListTake? f op1 op2 op3 u then
+    pushFoldStep (← inferTypeEnv e) e r
+    return r
  mkApp3Expr f op1 op2 op3
 
 
@@ -337,7 +373,7 @@ def cstListDrop? (f lsort idx slist : Expr) : TranslateEnvT (Option Expr) := do
    Assume that f = Expr.const ``List.drop.
    Optimization are not applied when args.size ≠ 3 (e.g., List.drop as HOF)
 -/
-def optimizeListDrop (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
+def optimizeListDrop (f : Expr) (u : List Level) (args : Array Expr) : TranslateEnvT Expr := do
  if args.size != 3 then return ← mkAppNExpr f args
  -- args[0] list sort
  -- args[1] index argument
@@ -345,9 +381,16 @@ def optimizeListDrop (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
  let op1 := args[0]!
  let op2 := args[1]!
  let op3 := args[2]!
- if isNilList op3 then return op3
- if isZeroNat op2 then return op3
- if let some r ← cstListDrop? f op1 op2 op3 then return r
+ let e ← mkApp3Expr f op1 op2 op3
+ if isNilList op3 then
+    pushProofStep (.rewrite (mkApp2 (mkConst ``List.drop_nil u) op1 op2))
+    return op3
+ if isZeroNat op2 then
+    pushFoldStep (← inferTypeEnv e) e op3
+    return op3
+ if let some r ← cstListDrop? f op1 op2 op3 then
+    pushFoldStep (← inferTypeEnv e) e r
+    return r
  mkApp3Expr f op1 op2 op3
 
 
@@ -367,10 +410,16 @@ def cstListReplicate? (f lsort n a : Expr) (u : List Level) : TranslateEnvT (Opt
    if nb = 0 then return alist
    else visit (nb - 1) (← mkApp2Expr (← mkListCons u lsort) a alist)
  match n with
- | Expr.lit (Literal.natVal nb) => visit nb (← mkListNil u lsort)
+ | Expr.lit (Literal.natVal nb) =>
+    let e ← mkApp3Expr f lsort n a
+    let r ← visit nb (← mkListNil u lsort)
+    pushFoldStep (← inferTypeEnv e) e r
+    return r
  | Expr.app (Expr.app (Expr.const ``Nat.add _) (Expr.lit (Literal.natVal nb))) e =>
       setRestart
-      visit nb (← mkApp3Expr f lsort e a)
+      let r ← visit nb (← mkApp3Expr f lsort e a)
+      pushProofStep (.rewrite (mkApp4 (mkConst ``List.replicate_append_replicate u) (← mkNatLitExpr nb) lsort a e) (symm := true))
+      return r
  | _ => return none
 
 /-- Apply the following simplification/normalization rules on `List.replicate` :
@@ -389,7 +438,11 @@ def optimizeListReplicate (f : Expr) (u : List Level) (args : Array Expr) : Tran
  let op1 := args[0]!
  let op2 := args[1]!
  let op3 := args[2]!
- if isZeroNat op2 then return ← mkListNil u op1
+ let e ← mkApp3Expr f op1 op2 op3
+ if isZeroNat op2 then
+    let r ← mkListNil u op1
+    pushFoldStep (← inferTypeEnv e) e r
+    return r
  if let some r ← cstListReplicate? f op1 op2 op3 u then return r
  mkApp3Expr f op1 op2 op3
 
@@ -398,12 +451,12 @@ def optimizeListReplicate (f : Expr) (u : List Level) (args : Array Expr) : Tran
 def optimizeList? (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
   let Expr.const n u := f | return none
   match n with
-  | ``List.append => optimizeListAppend f args
+  | ``List.append => optimizeListAppend f u args
   | ``List.get?Internal => optimizeListGet f args
-  | ``List.reverseAux => optimizeListReverseAux f args
+  | ``List.reverseAux => optimizeListReverseAux f u args
   | ``List.length => optimizeListLength f args
   | ``List.take => optimizeListTake f u args
-  | ``List.drop => optimizeListDrop f args
+  | ``List.drop => optimizeListDrop f u args
   | ``List.replicate => optimizeListReplicate f u args
   | _ => return none
 
