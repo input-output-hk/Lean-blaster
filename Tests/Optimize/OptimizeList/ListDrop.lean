@@ -13,7 +13,7 @@ variable (α : Type) (a b c : α) (xs : List α) (n : Nat) (x y : Nat)
 /-! Test cases for rule `List.drop i [] ===> []`. -/
 
 -- List.drop n [] ===> []
-#testOptimize [ "ListDropNil_1" ] List.drop n ([] : List α) ===> ([] : List α)
+#testOptimize [ "ListDropNil_1", proof ] List.drop n ([] : List α) ===> ([] : List α)
 
 -- List.drop 2 [] ===> []
 #testOptimize [ "ListDropNil_2", proof ] List.drop 2 ([] : List α) ===> ([] : List α)

@@ -13,7 +13,7 @@ variable (α : Type) (a b c : α) (xs : List α) (n : Nat) (x y : Nat)
 /-! Test cases for rule `List.take i [] ===> []`. -/
 
 -- List.take n [] ===> []
-#testOptimize [ "ListTakeNil_1" ] List.take n ([] : List α) ===> ([] : List α)
+#testOptimize [ "ListTakeNil_1", proof ] List.take n ([] : List α) ===> ([] : List α)
 
 -- List.take 2 [] ===> []
 #testOptimize [ "ListTakeNil_2", proof ] List.take 2 ([] : List α) ===> ([] : List α)
@@ -36,7 +36,7 @@ variable (α : Type) (a b c : α) (xs : List α) (n : Nat) (x y : Nat)
 #testOptimize [ "ListTakeZero_4", proof ] List.take 0 (xs ++ [a]) ===> ([] : List α)
 
 -- ∀ (k : Nat), List.take 0 xs = List.take k [] ===> True
-#testOptimize [ "ListTakeZero_5" ] ∀ (k : Nat), List.take 0 xs = List.take k ([] : List α) ===> True
+#testOptimize [ "ListTakeZero_5", proof ] ∀ (k : Nat), List.take 0 xs = List.take k ([] : List α) ===> True
 
 
 /-! Test cases for rules (`cstListTake?`):
