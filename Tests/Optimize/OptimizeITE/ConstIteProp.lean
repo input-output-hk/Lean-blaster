@@ -315,7 +315,7 @@ def optZeroB : Option Nat → Bool
 --      | _ => False)
 --     (λ _ => a) (λ _ => b)
 -- NOTE: `c = y` is not a constant.
-#testOptimize [ "IteOverCstMatchUnchanged_1" ]
+#testOptimize [ "IteOverCstMatchUnchanged_1", proof ]
   ∀ (x y : Color) (a b : Prop), [Decidable (isColoredEq y x)] → if isColoredEq y x then a else b ===>
   ∀ (x y : Color) (a b : Prop),
     Blaster.dite'
