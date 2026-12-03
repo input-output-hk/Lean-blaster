@@ -138,15 +138,15 @@ namespace Test.OptimizeLTAddSelf
 -- ∀ (x y : Int), x < x + y ===> ∀ (x y : Int), x < x + y
 #testOptimize [ "AddSelfNoNorm_3" ] ∀ (x y : Int), x < x + y ===> ∀ (x y : Int), x < Int.add x y
 
--- ∀ (x y : Int), y ≤ 0 → x + y < x ===> ∀ (x y : Int), ¬ (0 < y) → x + y < x
+-- ∀ (x y : Int), y ≤ 0 → x + y < x ===> ∀ (x y : Int), y < 1 → x + y < x
 -- `y ≤ 0` is neither `geqZeroIntInHyps y` nor `ltZeroIntInHyps y`
 #testOptimize [ "AddSelfNoNorm_4" ] (norm-result: 1)
-  ∀ (x y : Int), y ≤ 0 → x + y < x ===> ∀ (x y : Int), ¬ (Int.ofNat 0 < y) → Int.add x y < x
+  ∀ (x y : Int), y ≤ 0 → x + y < x ===> ∀ (x y : Int), y < 1 → Int.add x y < x
 
--- ∀ (x y : Int), 0 ≤ y → x < x + y ===> ∀ (x y : Int), ¬ (y < 0) → x < x + y
+-- ∀ (x y : Int), 0 ≤ y → x < x + y ===> ∀ (x y : Int), Int.negSucc 0 < y → x < x + y
 -- `0 ≤ y` is neither `leqZeroIntInHyps y` nor `gtZeroIntInHyps y`
 #testOptimize [ "AddSelfNoNorm_5" ] (norm-result: 1)
-  ∀ (x y : Int), 0 ≤ y → x < x + y ===> ∀ (x y : Int), ¬ (y < Int.ofNat 0) → x < Int.add x y
+  ∀ (x y : Int), 0 ≤ y → x < x + y ===> ∀ (x y : Int), Int.negSucc 0 < y → x < Int.add x y
 
 -- ∀ (x y z : Nat), 0 < z → x < y + z ===> ∀ (x y z : Nat), 0 < z → x < y + z
 -- the left operand does not occur in the sum

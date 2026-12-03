@@ -63,6 +63,14 @@ protected theorem sub_min_int_of_eq (N1 N2 a b : Int) (h : N1 + a = N2 + b) :
     N1 - min N1 N2 + a = N2 - min N1 N2 + b := by
     by_cases h : N1 ≤ N2 <;> simp [Int.min_def, h] <;> omega
 
+protected theorem int_sub_one_lt_of_not_lt {a b : Int} (h : ¬ (a < b)) : b - 1 < a := by omega
+
+protected theorem int_lt_add_one_of_not_lt {a b : Int} (h : ¬ (a < b)) : b < a + 1 := by omega
+
+protected theorem int_not_lt_add_one_of_lt {a b : Int} (h : a < b) : ¬ (b < a + 1) := by omega
+
+protected theorem int_not_sub_one_lt_of_lt {a b : Int} (h : a < b) : ¬ (b - 1 < a) := by omega
+
 /-- Return `Blaster.int_not_lt_of_lt` const expression and cache result. -/
 def mkInt_not_lt_of_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.int_not_lt_of_lt)
 
@@ -116,6 +124,18 @@ def mkInt_lt_zero_of_nlt_lt_zero : TranslateEnvT Expr := mkExpr (mkConst ``Blast
 
 /-- Return `Blaster.sub_min_int_of_eq` const expression and cache result. -/
 def mkInt_sub_min_int_of_eq : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.sub_min_int_of_eq)
+
+/-- Return `Blaster.int_sub_one_lt_of_not_lt` const expression and cache result. -/
+def mkInt_sub_one_lt_of_not_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.int_sub_one_lt_of_not_lt)
+
+/-- Return `Blaster.int_lt_add_one_of_not_lt` const expression and cache result. -/
+def mkInt_lt_add_one_of_not_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.int_lt_add_one_of_not_lt)
+
+/-- Return `Blaster.int_not_lt_add_one_of_lt` const expression and cache result. -/
+def mkInt_not_lt_add_one_of_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.int_not_lt_add_one_of_lt)
+
+/-- Return `Blaster.int_not_sub_one_lt_of_lt ` const expression and cache result. -/
+def mkInt_not_sub_one_lt_of_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.int_not_sub_one_lt_of_lt )
 
 /-- Return `Int.lt_trans` const expression and cache result. -/
 def mkInt_lt_trans : TranslateEnvT Expr := mkExpr (mkConst ``Int.lt_trans)

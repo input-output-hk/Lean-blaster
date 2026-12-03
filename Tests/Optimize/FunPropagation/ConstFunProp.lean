@@ -729,10 +729,10 @@ def toColorThree (x : Option Nat) : Color :=
 --    (fun (_ : Unit) => true = beqColor .transparent x)
 --    (fun (_ : Unit) => False)
 --    (fun (a : Nat) =>
---      ¬ a < 10 ∧
 --      Blaster.dite' (a < 100)
 --      (λ _ => true = beqColor .black x)
---      (λ _ => true = beqColor .transparent x))
+--      (λ _ => true = beqColor .transparent x) ∧
+--      9 < a)
 -- NOTE: Lean4 already applied structural equivalence between toColorThree.match_1 and toColorOne.match_1
 -- NOTE: Test cases to ensure that simplification rule can transitively detect
 -- that all path reduce to constant values
@@ -745,10 +745,10 @@ def toColorThree (x : Option Nat) : Color :=
      (fun (_ : Unit) => true = beqColor .transparent x)
      (fun (_ : Unit) => False)
      (fun (a : Nat) =>
-       ¬ a < 10 ∧
        Blaster.dite' (a < 100)
        (λ _ => true = beqColor .black x)
-       (λ _ => true = beqColor .transparent x))
+       (λ _ => true = beqColor .transparent x) ∧
+       9 < a)
 
 def beqColorDegree : Color → Color → (Nat → Bool)
 | .red x, .red y

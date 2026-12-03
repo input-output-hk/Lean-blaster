@@ -51,12 +51,12 @@ namespace Test.OptimizeNatLog2LT
 #testOptimize [ "Log2LtRight_1" ] (norm-result: 1)
   ∀ (x y : Nat), x < Nat.log2 y ===> ∀ (x y : Nat), ¬ y < Nat.pow 2 (Nat.add 1 x)
 
--- ∀ (x : Nat), 3 < Nat.log2 x ===> ∀ (x : Nat), ¬ (x < 16)
+-- ∀ (x : Nat), 3 < Nat.log2 x ===> ∀ (x : Nat), 15 < x
 -- restart: `2 ^ (1 + 3)` is folded
-#testOptimize [ "Log2LtRight_2" ] (norm-result: 1) ∀ (x : Nat), 3 < Nat.log2 x ===> ∀ (x : Nat), ¬ x < 16
+#testOptimize [ "Log2LtRight_2" ] (norm-result: 1) ∀ (x : Nat), 3 < Nat.log2 x ===> ∀ (x : Nat), 15 < x
 
--- ∀ (x : Nat), 0 < Nat.log2 x ===> ∀ (x : Nat), ¬ (x < 2)
-#testOptimize [ "Log2LtRight_3" ] (norm-result: 1) ∀ (x : Nat), 0 < Nat.log2 x ===> ∀ (x : Nat), ¬ x < 2
+-- ∀ (x : Nat), 0 < Nat.log2 x ===> ∀ (x : Nat), 1 < x
+#testOptimize [ "Log2LtRight_3" ] (norm-result: 1) ∀ (x : Nat), 0 < Nat.log2 x ===> ∀ (x : Nat), 1 < x
 
 -- ∀ (x y : Nat), x + 1 < Nat.log2 y ===> ∀ (x y : Nat), ¬ (y < 2 ^ (2 + x))
 -- restart: `1 + (1 + x)` is folded to `2 + x`
@@ -146,8 +146,8 @@ namespace Test.OptimizeNatLog2LT
 -- ∀ (x : Nat), Nat.log2 x < 10 ===> ∀ (x : Nat), x < 1024
 #testOptimize [ "Log2LtCst_3" ] (norm-result: 1) ∀ (x : Nat), Nat.log2 x < 10 ===> ∀ (x : Nat), x < 1024
 
--- ∀ (x : Nat), 3 ≤ Nat.log2 x ===> ∀ (x : Nat), ¬ (x < 8)
-#testOptimize [ "Log2LtCst_4" ] (norm-result: 1) ∀ (x : Nat), 3 ≤ Nat.log2 x ===> ∀ (x : Nat), ¬ x < 8
+-- ∀ (x : Nat), 3 ≤ Nat.log2 x ===> ∀ (x : Nat), 7 < x
+#testOptimize [ "Log2LtCst_4" ] (norm-result: 1) ∀ (x : Nat), 3 ≤ Nat.log2 x ===> ∀ (x : Nat), 7 < x
 
 -- ∀ (x : Nat), Nat.log2 x < 1 ===> ∀ (x : Nat), x < 2
 -- `e < 1 ==> 0 = e` has precedence, then `0 = n.log2 ==> n < 2` (see `natLogEqRel?` in `optimizeEq`)

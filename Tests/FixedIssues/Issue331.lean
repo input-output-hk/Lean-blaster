@@ -78,18 +78,17 @@ variable (m : Nat)
   negLit (Int.negSucc m) ===>
   Blaster.dite' (0 = m) (fun _ => 300) fun _ =>
     Blaster.dite' (4 = m) (fun _ => 304) fun _ =>
-      Blaster.dite' (Int.negSucc 2 < Int.neg (Int.ofNat (Nat.add 1 m)))
-        (fun _ => Blaster.dite' (Int.negSucc 0 < Int.neg (Int.ofNat (Nat.add 1 m))) (fun _ => 0) fun _ => Nat.mul 2 m)
-        fun _ => Nat.add (Nat.add 1 m) (Nat.mul m (Nat.sub m 2))
+      Blaster.dite' (1 < m)
+        (fun _ => Nat.add (Nat.add 1 m) (Nat.mul m (Nat.sub m 2)))
+        (fun _ => Nat.mul 2 m)
 
 -- same with a symbolic offset discriminator: `Int.negSucc (m + 2)` is `Int.neg (Int.ofNat (3 + m))`,
 -- so `Int.negSucc 0` cannot match (`1 = 3 + m` is refuted) and `Int.negSucc 4` matches when `2 = m`
 #testOptimize ["NegLitSymOffset"] (norm-result: 1)
   negLit (Int.negSucc (m + 2)) ===>
-  Blaster.dite' (2 = m) (fun _ => 304) fun _ =>
-    Blaster.dite' (Int.negSucc 2 < Int.neg (Int.ofNat (Nat.add 3 m)))
-      (fun _ => Blaster.dite' (Int.negSucc 0 < Int.neg (Int.ofNat (Nat.add 3 m))) (fun _ => 0) fun _ => Nat.mul 2 (Nat.add 2 m))
-      fun _ => Nat.add (Nat.add 3 m) (Nat.mul m (Nat.add 2 m))
+  Blaster.dite' (2 = m)
+    (fun _ => 304)
+    (fun _ => Nat.add (Nat.add 3 m) (Nat.mul m (Nat.add 2 m)))
 
 -- end-to-end through the solver
 theorem negLit_neg_lit : ∀ (x : Int), x = -7 → negLit x = 31 := by blaster

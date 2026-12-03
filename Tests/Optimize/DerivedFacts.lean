@@ -65,6 +65,13 @@ conclusion is contradicted by the hypothesis).
      - `¬ (n < N)` with `N ≠ 0` adds `0 < n` and `¬ (0 = n)` (with Type(n) = Nat)
      - `¬ (a < N)` with `N > 0` adds `0 < a`, `¬ (0 = a)` and `¬ (a < 0)` (with Type(a) = Int)
      - `¬ (N < a)` with `N < 0` adds `a < 0`, `¬ (0 = a)` and `¬ (0 < a)` (with Type(a) = Int)
+     - `¬ (n < N)` with `N ≠ 0` adds `"N - 1" < n` and `¬ ("N - 1" = n)` (with Type(n) = Nat)
+     - `¬ (N < n)` with `N ≠ 0` adds `n < "N + 1"` and `¬ ("N + 1" = n)` (with Type(n) = Nat)
+     - `¬ (a < N)` adds `"N - 1" < a` and `¬ ("N - 1" = a)` (with Type(a) = Int)
+     - `¬ (N < a)` adds `a < "N + 1"` and `¬ ("N + 1" = a)` (with Type(a) = Int)
+     Note that a hypothesis `¬ (n < N)` is normalized to `"N - 1" < n` (and `¬ (N < n)` to `n < "N + 1"`)
+     before being added to the hypothesis map, so the facts of the last two cases are only derived from a
+     negated disjunction `¬ (c ∨ n < N)`; for the normalized forms see `addRelNatFacts` and `addRelIntFacts`.
      Note that `a ≤ b` is normalized to `¬ (b < a)` and `a ≥ b` to `¬ (a < b)`, so the last three
      cases cover the sign information given by non-strict bounds (`5 ≤ a`, `a ≤ -5`, `a ≥ 5`).
      Note also that a conclusion `¬ (false = x)` is normalized to `true = x` (and `¬ (true = x)` to
@@ -142,17 +149,17 @@ conclusion is contradicted by the hypothesis).
 -- ¬ (c ∨ n < 5) → 0 < n ===> True
 #testOptimize [ "DerivedNot_22" ] ∀ (n : Nat) (c : Prop), ¬ (c ∨ n < 5) → 0 < n ===> True
 
--- ¬ (n < 5) → c → n = 0 ===> ¬ (n < 5) → ¬ c
+-- ¬ (n < 5) → c → n = 0 ===> 4 < n → ¬ c
 #testOptimize [ "DerivedNot_23" ] (norm-result: 1)
-  ∀ (n : Nat) (c : Prop), ¬ (n < 5) → c → n = 0 ===> ∀ (n : Nat) (c : Prop), ¬ (n < 5) → ¬ c
+  ∀ (n : Nat) (c : Prop), ¬ (n < 5) → c → n = 0 ===> ∀ (n : Nat) (c : Prop), 4 < n → ¬ c
 
 -- ¬ (n < 0) → c → 0 < n ===> c → 0 < n  (no derivation when N = 0: `¬ (n < 0)` is simply `True`)
 #testOptimize [ "DerivedNot_24" ] (norm-result: 1)
   ∀ (n : Nat) (c : Prop), ¬ (n < 0) → c → 0 < n ===> ∀ (n : Nat) (c : Prop), c → 0 < n
 
--- ¬ (5 < n) → c → 0 < n ===> ¬ (5 < n) → c → 0 < n  (no derivation from an upper bound)
+-- ¬ (5 < n) → c → 0 < n ===> n < 6 → c → 0 < n  (no derivation from an upper bound)
 #testOptimize [ "DerivedNot_25" ] (norm-result: 1)
-  ∀ (n : Nat) (c : Prop), ¬ (5 < n) → c → 0 < n ===> ∀ (n : Nat) (c : Prop), ¬ (5 < n) → c → 0 < n
+  ∀ (n : Nat) (c : Prop), ¬ (5 < n) → c → 0 < n ===> ∀ (n : Nat) (c : Prop), n < 6 → c → 0 < n
 
 -- ¬ (c ∨ n < 0) → 0 < n ===> ¬ c → 0 < n  (no derivation when N = 0)
 #testOptimize [ "DerivedNot_26" ] (norm-result: 1)
@@ -209,33 +216,33 @@ conclusion is contradicted by the hypothesis).
 -- ¬ (c ∨ -5 < a) → a < 0 ===> True
 #testOptimize [ "DerivedNot_43" ] ∀ (a : Int) (c : Prop), ¬ (c ∨ -5 < a) → a < 0 ===> True
 
--- ¬ (a < 5) → c → a = 0 ===> ¬ (a < 5) → ¬ c
+-- ¬ (a < 5) → c → a = 0 ===> 4 < a → ¬ c
 #testOptimize [ "DerivedNot_44" ] (norm-result: 1)
-  ∀ (a : Int) (c : Prop), ¬ (a < 5) → c → a = 0 ===> ∀ (a : Int) (c : Prop), ¬ (a < 5) → ¬ c
+  ∀ (a : Int) (c : Prop), ¬ (a < 5) → c → a = 0 ===> ∀ (a : Int) (c : Prop), 4 < a → ¬ c
 
--- a ≤ -5 → c → 0 ≤ a ===> ¬ (-5 < a) → ¬ c
+-- a ≤ -5 → c → 0 ≤ a ===> a < Int.negSucc 3 → ¬ c
 #testOptimize [ "DerivedNot_45" ] (norm-result: 1)
-  ∀ (a : Int) (c : Prop), a ≤ -5 → c → 0 ≤ a ===> ∀ (a : Int) (c : Prop), ¬ (Int.negSucc 4 < a) → ¬ c
+  ∀ (a : Int) (c : Prop), a ≤ -5 → c → 0 ≤ a ===> ∀ (a : Int) (c : Prop), a < Int.negSucc 3 → ¬ c
 
 -- ¬ (a < 5) → c → a < 0 ===> ¬ (a < 5) → ¬ c
 #testOptimize [ "DerivedNot_46" ] (norm-result: 1)
-  ∀ (a : Int) (c : Prop), ¬ (a < 5) → c → a < 0 ===> ∀ (a : Int) (c : Prop), ¬ (a < 5) → ¬ c
+  ∀ (a : Int) (c : Prop), ¬ (a < 5) → c → a < 0 ===> ∀ (a : Int) (c : Prop), 4 < a → ¬ c
 
--- ¬ (a < 0) → c → 0 < a ===> ¬ (a < 0) → c → 0 < a  (no derivation when N ≤ 0)
+-- ¬ (a < 0) → c → 0 < a ===> Int.negSucc 0 < a → c → 0 < a  (no derivation when N ≤ 0)
 #testOptimize [ "DerivedNot_47" ] (norm-result: 1)
-  ∀ (a : Int) (c : Prop), ¬ (a < 0) → c → 0 < a ===> ∀ (a : Int) (c : Prop), ¬ (a < 0) → c → 0 < a
+  ∀ (a : Int) (c : Prop), ¬ (a < 0) → c → 0 < a ===> ∀ (a : Int) (c : Prop), Int.negSucc 0 < a → c → 0 < a
 
--- ¬ (a < -5) → c → 0 < a ===> ¬ (a < -5) → c → 0 < a  (no derivation when N ≤ 0)
+-- ¬ (a < -5) → c → 0 < a ===> Int.negSucc 5 < a → c → 0 < a (no derivation when N ≤ 0)
 #testOptimize [ "DerivedNot_48" ] (norm-result: 1)
-  ∀ (a : Int) (c : Prop), ¬ (a < -5) → c → 0 < a ===> ∀ (a : Int) (c : Prop), ¬ (a < Int.negSucc 4) → c → 0 < a
+  ∀ (a : Int) (c : Prop), ¬ (a < -5) → c → 0 < a ===> ∀ (a : Int) (c : Prop), Int.negSucc 5 < a → c → 0 < a
 
--- ¬ (0 < a) → c → a < 0 ===> ¬ (0 < a) → c → a < 0  (no derivation when N ≥ 0)
+-- ¬ (0 < a) → c → a < 0 ===> a < 1 → c → a < 0  (no derivation when N ≥ 0)
 #testOptimize [ "DerivedNot_49" ] (norm-result: 1)
-  ∀ (a : Int) (c : Prop), ¬ (0 < a) → c → a < 0 ===> ∀ (a : Int) (c : Prop), ¬ (0 < a) → c → a < 0
+  ∀ (a : Int) (c : Prop), ¬ (0 < a) → c → a < 0 ===> ∀ (a : Int) (c : Prop), a < 1 → c → a < 0
 
--- ¬ (5 < a) → c → a < 0 ===> ¬ (5 < a) → c → a < 0  (no derivation when N ≥ 0)
+-- ¬ (5 < a) → c → a < 0 ===> a < 6 → c → a < 0  (no derivation when N ≥ 0)
 #testOptimize [ "DerivedNot_50" ] (norm-result: 1)
-  ∀ (a : Int) (c : Prop), ¬ (5 < a) → c → a < 0 ===> ∀ (a : Int) (c : Prop), ¬ (5 < a) → c → a < 0
+  ∀ (a : Int) (c : Prop), ¬ (5 < a) → c → a < 0 ===> ∀ (a : Int) (c : Prop), a < 6 → c → a < 0
 
 -- true = x → (false = x ∨ c) → c ===> True  (`¬ (false = x)` derived from `true = x`)
 #testOptimize [ "DerivedNot_51" ] ∀ (x : Bool) (c : Prop), true = x → (false = x ∨ c) → c ===> True
@@ -269,10 +276,90 @@ conclusion is contradicted by the hypothesis).
   ∀ (x y : Bool) (c : Prop), true = x → (false = y ∨ c) → c ===> ∀ (x y : Bool) (c : Prop), true = x → c ∨ false = y → c
 
 
+-- ¬ (c ∨ 5 < n) → n < 6 ===> True  (Nat: `¬ (N < n)` adds `n < "N + 1"`)
+#testOptimize [ "DerivedNot_61" ] ∀ (n : Nat) (c : Prop), ¬ (c ∨ 5 < n) → n < 6 ===> True
+
+-- ¬ (c ∨ n < 5) → 4 < n ===> True  (Nat: `¬ (n < N)` adds `"N - 1" < n`)
+#testOptimize [ "DerivedNot_62" ] ∀ (n : Nat) (c : Prop), ¬ (c ∨ n < 5) → 4 < n ===> True
+
+-- ¬ (c ∨ 5 < n) → 6 < n ===> c ∨ 5 < n
+-- NOTE: `6 < n` is contradicted by the derived fact `n < 6`; `¬ (c ∨ 5 < n) → False` is then
+--       normalized to `c ∨ 5 < n`
+#testOptimize [ "DerivedNot_63" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), ¬ (c ∨ 5 < n) → 6 < n ===> ∀ (n : Nat) (c : Prop), c ∨ 5 < n
+
+-- ¬ (c ∨ a < 5) → 4 < a ===> True  (Int: `¬ (a < N)` adds `"N - 1" < a`)
+#testOptimize [ "DerivedNot_64" ] ∀ (a : Int) (c : Prop), ¬ (c ∨ a < 5) → 4 < a ===> True
+
+-- ¬ (c ∨ a < -5) → -6 < a ===> True
+#testOptimize [ "DerivedNot_65" ] ∀ (a : Int) (c : Prop), ¬ (c ∨ a < -5) → -6 < a ===> True
+
+-- ¬ (c ∨ a < 0) → -1 < a ===> True
+#testOptimize [ "DerivedNot_66" ] ∀ (a : Int) (c : Prop), ¬ (c ∨ a < 0) → -1 < a ===> True
+
+-- ¬ (c ∨ 5 < a) → a < 6 ===> True  (Int: `¬ (N < a)` adds `a < "N + 1"`)
+#testOptimize [ "DerivedNot_67" ] ∀ (a : Int) (c : Prop), ¬ (c ∨ 5 < a) → a < 6 ===> True
+
+-- ¬ (c ∨ -5 < a) → a < -4 ===> True
+#testOptimize [ "DerivedNot_68" ] ∀ (a : Int) (c : Prop), ¬ (c ∨ -5 < a) → a < -4 ===> True
+
+-- ¬ (c ∨ 0 < a) → a < 1 ===> True
+#testOptimize [ "DerivedNot_69" ] ∀ (a : Int) (c : Prop), ¬ (c ∨ 0 < a) → a < 1 ===> True
+
+-- ¬ (c ∨ 5 < n) → 4 < n ===> ¬ (c ∨ 5 < n) → 4 < n  (no lower bound from `¬ (5 < n)`)
+#testOptimize [ "DerivedNot_70" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), ¬ (c ∨ 5 < n) → 4 < n ===> ∀ (n : Nat) (c : Prop), ¬ (c ∨ 5 < n) → 4 < n
+
+-- ¬ (c ∨ a < 5) → a < 6 ===> ¬ (c ∨ a < 5) → a < 6  (no upper bound from `¬ (a < 5)`)
+#testOptimize [ "DerivedNot_71" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), ¬ (c ∨ a < 5) → a < 6 ===> ∀ (a : Int) (c : Prop), ¬ (c ∨ a < Int.ofNat 5) → a < Int.ofNat 6
+
+-- ¬ (c ∨ 5 < n) → n = 6 ===> c ∨ 5 < n  (`¬ ("N + 1" = n)`)
+#testOptimize [ "DerivedNot_72" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), ¬ (c ∨ 5 < n) → n = 6 ===> ∀ (n : Nat) (c : Prop), c ∨ 5 < n
+
+-- ¬ (c ∨ 5 < n) → d → ¬ (6 = n) ===> True
+#testOptimize [ "DerivedNot_73" ] ∀ (n : Nat) (c d : Prop), ¬ (c ∨ 5 < n) → d → ¬ (6 = n) ===> True
+
+-- ¬ (c ∨ n < 5) → n = 4 ===> c ∨ n < 5  (`¬ ("N - 1" = n)`)
+#testOptimize [ "DerivedNot_74" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), ¬ (c ∨ n < 5) → n = 4 ===> ∀ (n : Nat) (c : Prop), c ∨ n < 5
+
+-- ¬ (c ∨ n < 5) → d → ¬ (4 = n) ===> True
+#testOptimize [ "DerivedNot_75" ] ∀ (n : Nat) (c d : Prop), ¬ (c ∨ n < 5) → d → ¬ (4 = n) ===> True
+
+-- ¬ (c ∨ a < 5) → a = 4 ===> c ∨ a < 5  (Int: `¬ ("N - 1" = a)`)
+#testOptimize [ "DerivedNot_76" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), ¬ (c ∨ a < 5) → a = 4 ===> ∀ (a : Int) (c : Prop), c ∨ a < Int.ofNat 5
+
+-- ¬ (c ∨ a < -5) → a = -6 ===> c ∨ a < -5
+#testOptimize [ "DerivedNot_77" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), ¬ (c ∨ a < -5) → a = -6 ===> ∀ (a : Int) (c : Prop), c ∨ a < Int.negSucc 4
+
+-- ¬ (c ∨ 5 < a) → a = 6 ===> c ∨ 5 < a  (Int: `¬ ("N + 1" = a)`)
+#testOptimize [ "DerivedNot_78" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), ¬ (c ∨ 5 < a) → a = 6 ===> ∀ (a : Int) (c : Prop), c ∨ Int.ofNat 5 < a
+
+-- ¬ (c ∨ -5 < a) → a = -4 ===> c ∨ -5 < a
+#testOptimize [ "DerivedNot_79" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), ¬ (c ∨ -5 < a) → a = -4 ===> ∀ (a : Int) (c : Prop), c ∨ Int.negSucc 4 < a
+
+-- ¬ (c ∨ 0 < a) → d → ¬ (1 = a) ===> True
+#testOptimize [ "DerivedNot_80" ] ∀ (a : Int) (c d : Prop), ¬ (c ∨ 0 < a) → d → ¬ (1 = a) ===> True
+
+-- ¬ (c ∨ 5 < n) → d → n < 7 ===> ¬ (c ∨ 5 < n) → d → n < 7
+-- NOTE: only the consequences spelled out in `addNotRelNatFacts` are derived from `¬ (5 < n)`;
+--       `n < 7` would require `addRelNatFacts` to be applied to the derived fact `n < 6`
+#testOptimize [ "DerivedNot_81" ] (norm-result: 1)
+  ∀ (n : Nat) (c d : Prop), ¬ (c ∨ 5 < n) → d → n < 7 ===> ∀ (n : Nat) (c d : Prop), ¬ (c ∨ 5 < n) → d → n < 7
+
+
 /-! ### Int relational facts (`addRelIntFacts`): when `a < b` (with Type(a) = Int)
      - `¬ (b < a)` and `¬ (a = b)` (or `¬ (b = a)`) are added
-     - when `N < a` with `N > 0`: `¬ (0 = a)`, `0 < a` and `¬ (a < 0)` are added
-     - when `a < N` with `N < 0`: `¬ (0 = a)`, `a < 0` and `¬ (0 < a)` are added
+     - when `N < a`: `¬ (a < "N + 1")` and `"N - 1" < a` are added
+     - when `N < a` with `N > 0`: `¬ (0 = a)`, `0 < a`, `¬ (a < 0)`, `¬ (a < 1)` and `-1 < a` are added
+     - when `a < N`: `¬ ("N - 1" < a)` and `a < "N + 1"` are added
+     - when `a < N` with `N < 0`: `¬ (0 = a)`, `a < 0`, `¬ (0 < a)`, `¬ (-1 < a)` and `a < 1` are added
 -/
 
 -- a < b → c → ¬ (b < a) ===> True
@@ -369,17 +456,91 @@ conclusion is contradicted by the hypothesis).
 #testOptimize [ "DerivedRelInt_23" ] (norm-result: 1)
   ∀ (a : Int) (c : Prop), a < 5 → c → a < 0 ===> ∀ (a : Int) (c : Prop), a < 5 → c → a < 0
 
--- -5 < a → c → ¬ (a < 0) ===> -5 < a → c → ¬ (a < 0)  (no derivation when N ≤ 0)
+-- -5 < a → c → ¬ (a < 0) ===> -5 < a → c → Int.negSucc 0 < a (no derivation when N ≤ 0)
 #testOptimize [ "DerivedRelInt_24" ] (norm-result: 1)
-  ∀ (a : Int) (c : Prop), -5 < a → c → ¬ (a < 0) ===> ∀ (a : Int) (c : Prop), Int.negSucc 4 < a → c → ¬ (a < 0)
+  ∀ (a : Int) (c : Prop), -5 < a → c → ¬ (a < 0) ===>
+  ∀ (a : Int) (c : Prop), Int.negSucc 4 < a → c → Int.negSucc 0 < a
 
--- a < 5 → c → ¬ (0 < a) ===> a < 5 → c → ¬ (0 < a)  (no derivation when N ≥ 0)
+-- a < 5 → c → ¬ (0 < a) ===> a < 5 → c → a < 1 (no derivation when N ≥ 0)
 #testOptimize [ "DerivedRelInt_25" ] (norm-result: 1)
-  ∀ (a : Int) (c : Prop), a < 5 → c → ¬ (0 < a) ===> ∀ (a : Int) (c : Prop), a < 5 → c → ¬ (0 < a)
+  ∀ (a : Int) (c : Prop), a < 5 → c → ¬ (0 < a) ===>
+  ∀ (a : Int) (c : Prop), a < 5 → c → a < 1
+
+
+-- 5 < a → c → 4 < a ===> True  (`"N - 1" < a`)
+#testOptimize [ "DerivedRelInt_26" ] ∀ (a : Int) (c : Prop), 5 < a → c → 4 < a ===> True
+
+-- -5 < a → c → -6 < a ===> True
+#testOptimize [ "DerivedRelInt_27" ] ∀ (a : Int) (c : Prop), -5 < a → c → -6 < a ===> True
+
+-- 0 < a → c → -1 < a ===> True
+#testOptimize [ "DerivedRelInt_28" ] ∀ (a : Int) (c : Prop), 0 < a → c → -1 < a ===> True
+
+-- 5 < a → c → a < 6 ===> 5 < a → ¬ c  (`¬ (a < "N + 1")`)
+#testOptimize [ "DerivedRelInt_29" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), 5 < a → c → a < 6 ===> ∀ (a : Int) (c : Prop), Int.ofNat 5 < a → ¬ c
+
+-- -5 < a → c → a < -4 ===> -5 < a → ¬ c
+#testOptimize [ "DerivedRelInt_30" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), -5 < a → c → a < -4 ===> ∀ (a : Int) (c : Prop), Int.negSucc 4 < a → ¬ c
+
+-- 5 < a → c → a < 1 ===> 5 < a → ¬ c  (`¬ (a < 1)` when `N > 0`)
+#testOptimize [ "DerivedRelInt_31" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), 5 < a → c → a < 1 ===> ∀ (a : Int) (c : Prop), Int.ofNat 5 < a → ¬ c
+
+-- 5 < a → c → -1 < a ===> True  (`-1 < a` when `N > 0`)
+#testOptimize [ "DerivedRelInt_32" ] ∀ (a : Int) (c : Prop), 5 < a → c → -1 < a ===> True
+
+-- a < 5 → c → a < 6 ===> True  (`a < "N + 1"`)
+#testOptimize [ "DerivedRelInt_33" ] ∀ (a : Int) (c : Prop), a < 5 → c → a < 6 ===> True
+
+-- a < -5 → c → a < -4 ===> True
+#testOptimize [ "DerivedRelInt_34" ] ∀ (a : Int) (c : Prop), a < -5 → c → a < -4 ===> True
+
+-- a < 0 → c → a < 1 ===> True
+#testOptimize [ "DerivedRelInt_35" ] ∀ (a : Int) (c : Prop), a < 0 → c → a < 1 ===> True
+
+-- a < 5 → c → 4 < a ===> a < 5 → ¬ c  (`¬ ("N - 1" < a)`)
+#testOptimize [ "DerivedRelInt_36" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), a < 5 → c → 4 < a ===> ∀ (a : Int) (c : Prop), a < Int.ofNat 5 → ¬ c
+
+-- a < -5 → c → -6 < a ===> a < -5 → ¬ c
+#testOptimize [ "DerivedRelInt_37" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), a < -5 → c → -6 < a ===> ∀ (a : Int) (c : Prop), a < Int.negSucc 4 → ¬ c
+
+-- a < -5 → c → -1 < a ===> a < -5 → ¬ c  (`¬ (-1 < a)` when `N < 0`)
+#testOptimize [ "DerivedRelInt_38" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), a < -5 → c → -1 < a ===> ∀ (a : Int) (c : Prop), a < Int.negSucc 4 → ¬ c
+
+-- a < -5 → c → a < 1 ===> True  (`a < 1` when `N < 0`)
+#testOptimize [ "DerivedRelInt_39" ] ∀ (a : Int) (c : Prop), a < -5 → c → a < 1 ===> True
+
+-- 5 < a → a ≤ 5 ===> a < 6
+-- NOTE: `a ≤ 5` is normalized to `a < 6`, contradicted by `¬ (a < 6)`; `5 < a → False` is then
+--       normalized to `a < 6`
+#testOptimize [ "DerivedRelInt_40" ] (norm-result: 1)
+  ∀ (a : Int), 5 < a → a ≤ 5 ===> ∀ (a : Int), a < Int.ofNat 6
+
+-- 5 < a → c → 3 < a ===> 5 < a → c → 3 < a  (only the bound shifted by one is derived)
+#testOptimize [ "DerivedRelInt_41" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), 5 < a → c → 3 < a ===> ∀ (a : Int) (c : Prop), Int.ofNat 5 < a → c → Int.ofNat 3 < a
+
+-- 5 < a → c → a < 7 ===> 5 < a → c → a < 7
+#testOptimize [ "DerivedRelInt_42" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), 5 < a → c → a < 7 ===> ∀ (a : Int) (c : Prop), Int.ofNat 5 < a → c → a < Int.ofNat 7
+
+-- a < 5 → c → a < 7 ===> a < 5 → c → a < 7
+#testOptimize [ "DerivedRelInt_43" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), a < 5 → c → a < 7 ===> ∀ (a : Int) (c : Prop), a < Int.ofNat 5 → c → a < Int.ofNat 7
+
+-- a < 5 → c → 2 < a ===> a < 5 → c → 2 < a
+#testOptimize [ "DerivedRelInt_44" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop), a < 5 → c → 2 < a ===> ∀ (a : Int) (c : Prop), a < Int.ofNat 5 → c → Int.ofNat 2 < a
 
 
 /-! ### Int equality facts (`addEqIntFacts`): when `a = b` (with Type(a) = Int)
      - `¬ (a < b)` and `¬ (b < a)` are added
+     - when `N = a`: `a < "N + 1"` and `"N - 1" < a` are added
      - when `N = a` with `N ≠ 0`: `¬ (0 = a)` is added, as well as `0 < a` (`N > 0`) or `a < 0` (`N < 0`)
 -/
 
@@ -422,8 +583,25 @@ conclusion is contradicted by the hypothesis).
   ∀ (a : Int) (c : Prop), 0 = a → c → 0 < a ===> ∀ (a : Int) (c : Prop), 0 = a → ¬ c
 
 
+-- 5 = a → c → a < 6 ===> True
+-- NOTE: the equality also substitutes `a` by `5` in the conclusion; the derived proof is validated
+--       in section "Derived proofs"
+#testOptimize [ "DerivedEqInt_13" ] ∀ (a : Int) (c : Prop), 5 = a → c → a < 6 ===> True
+
+-- 5 = a → c → 4 < a ===> True
+#testOptimize [ "DerivedEqInt_14" ] ∀ (a : Int) (c : Prop), 5 = a → c → 4 < a ===> True
+
+-- 0 = a → c → a < 1 ===> True
+#testOptimize [ "DerivedEqInt_15" ] ∀ (a : Int) (c : Prop), 0 = a → c → a < 1 ===> True
+
+-- 0 = a → c → -1 < a ===> True
+#testOptimize [ "DerivedEqInt_16" ] ∀ (a : Int) (c : Prop), 0 = a → c → -1 < a ===> True
+
+
 /-! ### Nat relational facts (`addRelNatFacts`): when `a < b` (with Type(a) = Nat)
      - `¬ (b < a)`, `¬ (0 = b)`, `0 < b` and `¬ (a = b)` (or `¬ (b = a)`) are added
+     - when `N < a`: `¬ (a < "N + 1")` is added, and `"N - 1" < a` when `N ≠ 0`
+     - when `a < N`: `¬ ("N - 1" < a)` and `a < "N + 1"` are added
 -/
 
 -- a < b → c → ¬ (b < a) ===> True
@@ -474,9 +652,55 @@ conclusion is contradicted by the hypothesis).
   ∀ (a : Nat) (c : Prop), a < 5 → c → ¬ (0 = a) ===> ∀ (a : Nat) (c : Prop), a < 5 → c → 0 < a
 
 
+-- 5 < n → c → 4 < n ===> True  (`"N - 1" < n`)
+#testOptimize [ "DerivedRelNat_16" ] ∀ (n : Nat) (c : Prop), 5 < n → c → 4 < n ===> True
+
+-- 5 < n → c → n < 6 ===> 5 < n → ¬ c  (`¬ (n < "N + 1")`)
+#testOptimize [ "DerivedRelNat_17" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), 5 < n → c → n < 6 ===> ∀ (n : Nat) (c : Prop), 5 < n → ¬ c
+
+-- 0 < n → c → n < 1 ===> 0 < n → ¬ c
+-- NOTE: `n < 1` is normalized to `0 = n`, contradicted by `¬ (0 = n)`
+#testOptimize [ "DerivedRelNat_18" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), 0 < n → c → n < 1 ===> ∀ (n : Nat) (c : Prop), 0 < n → ¬ c
+
+-- n < 5 → c → n < 6 ===> True  (`n < "N + 1"`)
+#testOptimize [ "DerivedRelNat_19" ] ∀ (n : Nat) (c : Prop), n < 5 → c → n < 6 ===> True
+
+-- n < 5 → c → 4 < n ===> n < 5 → ¬ c  (`¬ ("N - 1" < n)`)
+#testOptimize [ "DerivedRelNat_20" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), n < 5 → c → 4 < n ===> ∀ (n : Nat) (c : Prop), n < 5 → ¬ c
+
+-- n + m < 5 → c → n + m < 6 ===> True
+#testOptimize [ "DerivedRelNat_21" ] ∀ (n m : Nat) (c : Prop), n + m < 5 → c → n + m < 6 ===> True
+
+-- 5 < n → n ≤ 5 ===> n < 6
+-- NOTE: `n ≤ 5` is normalized to `n < 6`, contradicted by `¬ (n < 6)`; `5 < n → False` is then
+--       normalized to `n < 6`
+#testOptimize [ "DerivedRelNat_22" ] (norm-result: 1) ∀ (n : Nat), 5 < n → n ≤ 5 ===> ∀ (n : Nat), n < 6
+
+-- n < 5 → 5 ≤ n ===> 4 < n
+-- NOTE: `5 ≤ n` is normalized to `4 < n`, contradicted by `¬ (4 < n)`; `n < 5 → False` is then
+--       normalized to `4 < n`
+#testOptimize [ "DerivedRelNat_23" ] (norm-result: 1) ∀ (n : Nat), n < 5 → 5 ≤ n ===> ∀ (n : Nat), 4 < n
+
+-- 5 < n → c → 3 < n ===> 5 < n → c → 3 < n  (only the bound shifted by one is derived)
+#testOptimize [ "DerivedRelNat_24" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), 5 < n → c → 3 < n ===> ∀ (n : Nat) (c : Prop), 5 < n → c → 3 < n
+
+-- n < 5 → c → n < 7 ===> n < 5 → c → n < 7
+#testOptimize [ "DerivedRelNat_25" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), n < 5 → c → n < 7 ===> ∀ (n : Nat) (c : Prop), n < 5 → c → n < 7
+
+-- 5 < n → c → n < 7 ===> 5 < n → c → n < 7
+#testOptimize [ "DerivedRelNat_26" ] (norm-result: 1)
+  ∀ (n : Nat) (c : Prop), 5 < n → c → n < 7 ===> ∀ (n : Nat) (c : Prop), 5 < n → c → n < 7
+
+
 /-! ### Nat equality facts (`addEqNatFacts`): when `a = b` (with Type(a) = Nat)
      - `¬ (a < b)` and `¬ (b < a)` are added
-     - when `N = a` with `N ≠ 0`: `¬ (0 = a)` and `0 < a` are added
+     - when `N = a`: `a < "N + 1"` is added
+     - when `N = a` with `N ≠ 0`: `¬ (0 = a)`, `0 < a` and `"N - 1" < a` are added
 -/
 
 -- a = b → c → ¬ (a < b) ===> True
@@ -507,6 +731,18 @@ conclusion is contradicted by the hypothesis).
 -- 0 = a → c → ¬ (0 = a) ===> 0 = a → ¬ c
 #testOptimize [ "DerivedEqNat_9" ] (norm-result: 1)
   ∀ (a : Nat) (c : Prop), 0 = a → c → ¬ (0 = a) ===> ∀ (a : Nat) (c : Prop), 0 = a → ¬ c
+
+
+-- 5 = n → c → n < 6 ===> True
+-- NOTE: the equality also substitutes `n` by `5` in the conclusion; the derived proof is validated
+--       in section "Derived proofs"
+#testOptimize [ "DerivedEqNat_10" ] ∀ (n : Nat) (c : Prop), 5 = n → c → n < 6 ===> True
+
+-- 5 = n → c → 4 < n ===> True
+#testOptimize [ "DerivedEqNat_11" ] ∀ (n : Nat) (c : Prop), 5 = n → c → 4 < n ===> True
+
+-- 0 = n → c → n < 1 ===> True
+#testOptimize [ "DerivedEqNat_12" ] ∀ (n : Nat) (c : Prop), 0 = n → c → n < 1 ===> True
 
 
 /-! ### Dependent if-then-else facts (`addDitePropFacts`): when `if c then a else b`
@@ -727,25 +963,17 @@ validated (an ill-typed proof would not match the type-checked expected term).
     g = f (@Blaster.nat_zero_eq_of_not_zero_lt a
             (@And.right (¬ c) (¬ (0 < a)) (@Blaster.and_not_from_not_or c (0 < a) h)))
 
--- ¬ (a < 5) → (if h : 0 < a then f h else g) = g ===> g = f (nat_zero_lt_of_not_lt_neq a 5 h (of_decide_eq_true ..))
+-- ¬ (a < 5) → (if h : 0 < a then f h else g) = g ===> g = f (nat_zero_lt_of_lt 4 a h)
 #testOptimize [ "DerivedProofNot_6" ] (norm-result: 1)
   ∀ (a : Nat) (f : 0 < a → Nat) (g : Nat), ¬ (a < 5) → (if h : 0 < a then f h else g) = g ===>
-  ∀ (a : Nat) (f : 0 < a → Nat) (g : Nat) (h : ¬ (a < 5)),
-    g = f (@Blaster.nat_zero_lt_of_not_lt_neq a 5 h
-            (@of_decide_eq_true (¬ ((0 : Nat) = 5))
-              (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))
-              (@rfl Bool (@decide (¬ ((0 : Nat) = 5)) (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))))))
+  ∀ (a : Nat) (f : 0 < a → Nat) (g : Nat) (h : 4 < a),
+    g = f (@Blaster.nat_zero_lt_of_lt 4 a h)
 
--- 5 ≤ a → (if h : ¬ (0 = a) then f h else g) = g ===> g = f (nat_zero_lt_of_not_lt_neq a 5 h (of_decide_eq_true ..))
--- NOTE: on Nat, `¬ (0 = a)` is normalized to `0 < a` (also in the type of `f`), so the derived
---       fact `¬ (0 = a)` is not observable on its own: the `0 < a` proof is used.
+-- 5 ≤ a → (if h : ¬ (0 = a) then f h else g) = g ===> g = f (@Blaster.nat_zero_lt_of_lt 4 a h)
 #testOptimize [ "DerivedProofNot_7" ] (norm-result: 1)
   ∀ (a : Nat) (f : ¬ (0 = a) → Nat) (g : Nat), 5 ≤ a → (if h : ¬ (0 = a) then f h else g) = g ===>
-  ∀ (a : Nat) (f : 0 < a → Nat) (g : Nat) (h : ¬ (a < 5)),
-    g = f (@Blaster.nat_zero_lt_of_not_lt_neq a 5 h
-            (@of_decide_eq_true (¬ ((0 : Nat) = 5))
-              (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))
-              (@rfl Bool (@decide (¬ ((0 : Nat) = 5)) (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))))))
+  ∀ (a : Nat) (f : 0 < a → Nat) (g : Nat) (h : 4 < a),
+    g = f (@Blaster.nat_zero_lt_of_lt 4 a h)
 
 -- ¬ (c ∨ a < 5) → (if h : 0 < a then f h else g) = g ===> g = f (nat_zero_lt_of_not_lt_neq a 5 _ (of_decide_eq_true ..))
 #testOptimize [ "DerivedProofNot_8" ] (norm-result: 1)
@@ -757,57 +985,61 @@ validated (an ill-typed proof would not match the type-checked expected term).
               (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))
               (@rfl Bool (@decide (¬ ((0 : Nat) = 5)) (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))))))
 
--- ¬ (a < 5) → (if h : 0 < a then f h else g) = g ===> g = f (int_zero_lt_of_nlt_zero_lt a 5 h (of_decide_eq_true ..))
+-- ¬ (a < 5) → (if h : 0 < a then f h else g) = g ===> g = f (Int.lt_trans 0 4 a (of_decide_eq_true ..))
 #testOptimize [ "DerivedProofNot_9" ] (norm-result: 1)
   ∀ (a : Int) (f : 0 < a → Int) (g : Int), ¬ (a < 5) → (if h : 0 < a then f h else g) = g ===>
-  ∀ (a : Int) (f : 0 < a → Int) (g : Int) (h : ¬ (a < 5)),
-    g = f (@Blaster.int_zero_lt_of_nlt_zero_lt a 5 h
-            (@of_decide_eq_true ((0 : Int) < 5) (Int.decLt 0 5)
-              (@rfl Bool (@decide ((0 : Int) < 5) (Int.decLt 0 5)))))
+  ∀ (a : Int) (f : 0 < a → Int) (g : Int) (h : 4 < a),
+    g = f (@Int.lt_trans 0 4 a
+            (@of_decide_eq_true ((0 : Int) < 4) (Int.decLt 0 4)
+              (@rfl Bool (@decide ((0 : Int) < 4) (Int.decLt 0 4))))
+            h)
 
--- 5 ≤ a → (if h : ¬ (0 = a) then f h else g) = g ===> g = f (int_not_zero_eq_of_zero_lt a (int_zero_lt_of_nlt_zero_lt a 5 h ..))
+-- 5 ≤ a → (if h : ¬ (0 = a) then f h else g) = g ===> g = f (int_not_zero_eq_of_lt_zero_lt 4 a h (of_decide_eq_true ..))
 #testOptimize [ "DerivedProofNot_10" ] (norm-result: 1)
   ∀ (a : Int) (f : ¬ (0 = a) → Int) (g : Int), 5 ≤ a → (if h : ¬ (0 = a) then f h else g) = g ===>
-  ∀ (a : Int) (f : ¬ (0 = a) → Int) (g : Int) (h : ¬ (a < 5)),
-    g = f (@Blaster.int_not_zero_eq_of_zero_lt a
-            (@Blaster.int_zero_lt_of_nlt_zero_lt a 5 h
-              (@of_decide_eq_true ((0 : Int) < 5) (Int.decLt 0 5)
-                (@rfl Bool (@decide ((0 : Int) < 5) (Int.decLt 0 5))))))
+  ∀ (a : Int) (f : ¬ (0 = a) → Int) (g : Int) (h : 4 < a),
+    g = f (@Blaster.int_not_zero_eq_of_lt_zero_lt 4 a h
+              (@of_decide_eq_true ((0 : Int) < 4) (Int.decLt 0 4)
+                (@rfl Bool (@decide ((0 : Int) < 4) (Int.decLt 0 4)))))
 
--- ¬ (a < 5) → (if h : ¬ (a < 0) then f h else g) = g ===> g = f (int_not_lt_of_lt 0 a (int_zero_lt_of_nlt_zero_lt a 5 h ..))
+-- ¬ (a < 5) → (if h : ¬ (a < 0) then f h else g) = g ===> g = f (int_sub_one_lt_of_not_lt a 0 (int_not_lt_of_lt 0 a ...))
 #testOptimize [ "DerivedProofNot_11" ] (norm-result: 1)
   ∀ (a : Int) (f : ¬ (a < 0) → Int) (g : Int), ¬ (a < 5) → (if h : ¬ (a < 0) then f h else g) = g ===>
-  ∀ (a : Int) (f : ¬ (a < 0) → Int) (g : Int) (h : ¬ (a < 5)),
-    g = f (@Blaster.int_not_lt_of_lt 0 a
-            (@Blaster.int_zero_lt_of_nlt_zero_lt a 5 h
-              (@of_decide_eq_true ((0 : Int) < 5) (Int.decLt 0 5)
-                (@rfl Bool (@decide ((0 : Int) < 5) (Int.decLt 0 5))))))
+  ∀ (a : Int) (f : Int.negSucc 0 < a → Int) (g : Int) (h : 4 < a),
+    g = f (@Blaster.int_sub_one_lt_of_not_lt a 0
+            (@Blaster.int_not_lt_of_lt 0 a
+              (@Int.lt_trans 0 4 a
+                (@of_decide_eq_true ((0 : Int) < 4) (Int.decLt 0 4)
+                 (@rfl Bool (@decide ((0 : Int) < 4) (Int.decLt 0 4))))
+              h)))
 
--- ¬ (-5 < a) → (if h : a < 0 then f h else g) = g ===> g = f (int_lt_zero_of_nlt_lt_zero a (-5) h (of_decide_eq_true ..))
+-- ¬ (-5 < a) → (if h : a < 0 then f h else g) = g ===> g = f (Int.lt_trans a (-4) 0 h (of_decide_eq_true ..))
 #testOptimize [ "DerivedProofNot_12" ] (norm-result: 1)
   ∀ (a : Int) (f : a < 0 → Int) (g : Int), ¬ (-5 < a) → (if h : a < 0 then f h else g) = g ===>
-  ∀ (a : Int) (f : a < 0 → Int) (g : Int) (h : ¬ (Int.negSucc 4 < a)),
-    g = f (@Blaster.int_lt_zero_of_nlt_lt_zero a (Int.negSucc 4) h
-            (@of_decide_eq_true (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)
-              (@rfl Bool (@decide (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)))))
+  ∀ (a : Int) (f : a < 0 → Int) (g : Int) (h : a < Int.negSucc 3),
+    g = f (@Int.lt_trans a (Int.negSucc 3) 0 h
+             (@of_decide_eq_true ((Int.negSucc 3) < 0) (Int.decLt (Int.negSucc 3) 0)
+                 (@rfl Bool (@decide ((Int.negSucc 3) < 0) (Int.decLt (Int.negSucc 3) 0)))))
 
--- a ≤ -5 → (if h : ¬ (0 = a) then f h else g) = g ===> g = f (int_not_zero_eq_of_lt_zero a (int_lt_zero_of_nlt_lt_zero a (-5) h ..))
+-- a ≤ -5 → (if h : ¬ (0 = a) then f h else g) = g ===> g = f (int_not_zero_eq_of_lt_lt_zero a (-3) (of_decide_eq_true ...))
 #testOptimize [ "DerivedProofNot_13" ] (norm-result: 1)
   ∀ (a : Int) (f : ¬ (0 = a) → Int) (g : Int), a ≤ -5 → (if h : ¬ (0 = a) then f h else g) = g ===>
-  ∀ (a : Int) (f : ¬ (0 = a) → Int) (g : Int) (h : ¬ (Int.negSucc 4 < a)),
-    g = f (@Blaster.int_not_zero_eq_of_lt_zero a
-            (@Blaster.int_lt_zero_of_nlt_lt_zero a (Int.negSucc 4) h
-              (@of_decide_eq_true (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)
-                (@rfl Bool (@decide (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0))))))
+  ∀ (a : Int) (f : ¬ (0 = a) → Int) (g : Int) (h : a < Int.negSucc 3),
+    g = f (@Blaster.int_not_zero_eq_of_lt_lt_zero a (Int.negSucc 3) h
+              (@of_decide_eq_true (Int.negSucc 3 < 0) (Int.decLt (Int.negSucc 3) 0)
+                (@rfl Bool (@decide (Int.negSucc 3 < 0) (Int.decLt (Int.negSucc 3) 0)))))
 
--- ¬ (-5 < a) → (if h : ¬ (0 < a) then f h else g) = g ===> g = f (int_not_lt_of_lt a 0 (int_lt_zero_of_nlt_lt_zero a (-5) h ..))
+-- ¬ (-5 < a) → (if h : ¬ (0 < a) then f h else g) = g ===>
+-- g = f (int_lt_add_one_of_not_lt 0 a (int_not_lt_of_lt a 0 (Int.lt_trans a (-3) 0 h (of_decide_eq_true ...))))
 #testOptimize [ "DerivedProofNot_14" ] (norm-result: 1)
   ∀ (a : Int) (f : ¬ (0 < a) → Int) (g : Int), ¬ (-5 < a) → (if h : ¬ (0 < a) then f h else g) = g ===>
-  ∀ (a : Int) (f : ¬ (0 < a) → Int) (g : Int) (h : ¬ (Int.negSucc 4 < a)),
-    g = f (@Blaster.int_not_lt_of_lt a 0
-            (@Blaster.int_lt_zero_of_nlt_lt_zero a (Int.negSucc 4) h
-              (@of_decide_eq_true (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)
-                (@rfl Bool (@decide (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0))))))
+  ∀ (a : Int) (f : a < 1 → Int) (g : Int) (h : a < Int.negSucc 3),
+    g = f (@Blaster.int_lt_add_one_of_not_lt 0 a
+            (@Blaster.int_not_lt_of_lt a 0
+              (@Int.lt_trans a (Int.negSucc 3) 0 h
+                (@of_decide_eq_true (Int.negSucc 3 < 0) (Int.decLt (Int.negSucc 3) 0)
+                 (@rfl Bool (@decide (Int.negSucc 3 < 0) (Int.decLt (Int.negSucc 3) 0)))))))
+
 
 -- ¬ (c ∨ a < 5) → (if h : 0 < a then f h else g) = g ===> g = f (int_zero_lt_of_nlt_zero_lt a 5 _ (of_decide_eq_true ..))
 #testOptimize [ "DerivedProofNot_15" ] (norm-result: 1)
@@ -891,6 +1123,77 @@ axiom kb' : (x : Bool) → ¬ (true = x) → Nat
               (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))
               (@rfl Bool (@decide (¬ ((0 : Nat) = 5)) (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))))))
 
+-- 5 < a → (if h : 4 < a then f h else g) = g ===> g = f (nat_sub_one_lt_of_not_lt a 5 (of_decide_eq_true ..) (nat_not_lt_of_lt 5 a h))
+#testOptimize [ "DerivedProofRelNat_6" ] (norm-result: 1)
+  ∀ (a : Nat) (f : 4 < a → Nat) (g : Nat), 5 < a → (if h : 4 < a then f h else g) = g ===>
+  ∀ (a : Nat) (f : 4 < a → Nat) (g : Nat) (h : 5 < a),
+    g = f (@Blaster.nat_sub_one_lt_of_not_lt a 5
+            (@of_decide_eq_true (¬ ((0 : Nat) = 5))
+              (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))
+              (@rfl Bool (@decide (¬ ((0 : Nat) = 5)) (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5)))))
+            (@Blaster.nat_not_lt_of_lt 5 a h))
+
+-- a < 5 → (if h : a < 6 then f h else g) = g ===> g = f (nat_lt_add_one_of_not_lt 5 a (nat_not_lt_of_lt a 5 h))
+#testOptimize [ "DerivedProofRelNat_7" ] (norm-result: 1)
+  ∀ (a : Nat) (f : a < 6 → Nat) (g : Nat), a < 5 → (if h : a < 6 then f h else g) = g ===>
+  ∀ (a : Nat) (f : a < 6 → Nat) (g : Nat) (h : a < 5),
+    g = f (@Blaster.nat_lt_add_one_of_not_lt 5 a (@Blaster.nat_not_lt_of_lt a 5 h))
+
+-- ¬ (c ∨ 5 < a) → (if h : a < 6 then f h else g) = g ===> g = f (nat_lt_add_one_of_not_lt 5 a (And.right _ _ (and_not_from_not_or c (5 < a) h)))
+#testOptimize [ "DerivedProofRelNat_8" ] (norm-result: 1)
+  ∀ (a : Nat) (c : Prop) (f : a < 6 → Nat) (g : Nat), ¬ (c ∨ 5 < a) → (if h : a < 6 then f h else g) = g ===>
+  ∀ (a : Nat) (c : Prop) (f : a < 6 → Nat) (g : Nat) (h : ¬ (c ∨ 5 < a)),
+    g = f (@Blaster.nat_lt_add_one_of_not_lt 5 a
+            (@And.right (¬ c) (¬ (5 < a)) (@Blaster.and_not_from_not_or c (5 < a) h)))
+
+-- ¬ (c ∨ a < 5) → (if h : 4 < a then f h else g) = g ===>
+-- g = f (nat_sub_one_lt_of_not_lt a 5 (of_decide_eq_true ..) (And.right _ _ (and_not_from_not_or c (a < 5) h)))
+#testOptimize [ "DerivedProofRelNat_9" ] (norm-result: 1)
+  ∀ (a : Nat) (c : Prop) (f : 4 < a → Nat) (g : Nat), ¬ (c ∨ a < 5) → (if h : 4 < a then f h else g) = g ===>
+  ∀ (a : Nat) (c : Prop) (f : 4 < a → Nat) (g : Nat) (h : ¬ (c ∨ a < 5)),
+    g = f (@Blaster.nat_sub_one_lt_of_not_lt a 5
+            (@of_decide_eq_true (¬ ((0 : Nat) = 5))
+              (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))
+              (@rfl Bool (@decide (¬ ((0 : Nat) = 5)) (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5)))))
+            (@And.right (¬ c) (¬ (a < 5)) (@Blaster.and_not_from_not_or c (a < 5) h)))
+
+-- ¬ (c ∨ 5 < a) → (if h : ¬ (6 = a) then f h else g) = g ===>
+-- g = f (nat_not_eq_of_lt_left_sym a 6 (nat_lt_add_one_of_not_lt 5 a (And.right _ _ (and_not_from_not_or c (5 < a) h))))
+#testOptimize [ "DerivedProofRelNat_10" ] (norm-result: 1)
+  ∀ (a : Nat) (c : Prop) (f : ¬ (6 = a) → Nat) (g : Nat), ¬ (c ∨ 5 < a) → (if h : ¬ (6 = a) then f h else g) = g ===>
+  ∀ (a : Nat) (c : Prop) (f : ¬ (6 = a) → Nat) (g : Nat) (h : ¬ (c ∨ 5 < a)),
+    g = f (@Blaster.nat_not_eq_of_lt_left_sym a 6
+            (@Blaster.nat_lt_add_one_of_not_lt 5 a
+              (@And.right (¬ c) (¬ (5 < a)) (@Blaster.and_not_from_not_or c (5 < a) h))))
+
+-- ¬ (c ∨ a < 5) → (if h : ¬ (4 = a) then f h else g) = g ===>
+-- g = f (nat_not_eq_of_lt_left 4 a (nat_sub_one_lt_of_not_lt a 5 (of_decide_eq_true ..) (And.right _ _ (and_not_from_not_or c (a < 5) h))))
+#testOptimize [ "DerivedProofRelNat_11" ] (norm-result: 1)
+  ∀ (a : Nat) (c : Prop) (f : ¬ (4 = a) → Nat) (g : Nat), ¬ (c ∨ a < 5) → (if h : ¬ (4 = a) then f h else g) = g ===>
+  ∀ (a : Nat) (c : Prop) (f : ¬ (4 = a) → Nat) (g : Nat) (h : ¬ (c ∨ a < 5)),
+    g = f (@Blaster.nat_not_eq_of_lt_left 4 a
+            (@Blaster.nat_sub_one_lt_of_not_lt a 5
+              (@of_decide_eq_true (¬ ((0 : Nat) = 5))
+              (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))
+              (@rfl Bool (@decide (¬ ((0 : Nat) = 5)) (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5)))))
+              (@And.right (¬ c) (¬ (a < 5)) (@Blaster.and_not_from_not_or c (a < 5) h))))
+
+-- 5 = a → (if h : a < 6 then f h else g) = g ===> g = f (nat_lt_add_one_of_not_lt 5 a (nat_not_lt_left_of_eq 5 a h))
+#testOptimize [ "DerivedProofEqNat_4" ] (norm-result: 1)
+  ∀ (a : Nat) (f : a < 6 → Nat) (g : Nat), 5 = a → (if h : a < 6 then f h else g) = g ===>
+  ∀ (a : Nat) (f : a < 6 → Nat) (g : Nat) (h : 5 = a),
+    g = f (@Blaster.nat_lt_add_one_of_not_lt 5 a (@Blaster.nat_not_lt_left_of_eq 5 a h))
+
+-- 5 = a → (if h : 4 < a then f h else g) = g ===> g = f (nat_sub_one_lt_of_not_lt a 5 (of_decide_eq_true ..) (nat_not_lt_right_of_eq 5 a h))
+#testOptimize [ "DerivedProofEqNat_5" ] (norm-result: 1)
+  ∀ (a : Nat) (f : 4 < a → Nat) (g : Nat), 5 = a → (if h : 4 < a then f h else g) = g ===>
+  ∀ (a : Nat) (f : 4 < a → Nat) (g : Nat) (h : 5 = a),
+    g = f (@Blaster.nat_sub_one_lt_of_not_lt a 5
+            (@of_decide_eq_true (¬ ((0 : Nat) = 5))
+              (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5))
+              (@rfl Bool (@decide (¬ ((0 : Nat) = 5)) (@instDecidableNot ((0 : Nat) = 5) (instDecidableEqNat 0 5)))))
+            (@Blaster.nat_not_lt_right_of_eq 5 a h))
+
 /-! Int relational / equality facts. -/
 
 -- a < b → (if h : ¬ (b < a) then f h else g) = g ===> g = f (int_not_lt_of_lt a b h)
@@ -941,45 +1244,51 @@ axiom kb' : (x : Bool) → ¬ (true = x) → Nat
             (@of_decide_eq_true (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)
               (@rfl Bool (@decide (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)))))
 
--- 5 < a → (if h : ¬ (a < 0) then f h else g) = g ===> g = f (int_not_lt_of_lt 0 a (Int.lt_trans (of_decide_eq_true ..) h))
+-- 5 < a → (if h : ¬ (a < 0) then f h else g) = g ===>
+-- g = f (int_sub_one_lt_of_not_lt a 0 (int_not_lt_of_lt 0 a (Int.lt_trans 0 5 a (of_decide_eq_true ..) h)))
 #testOptimize [ "DerivedProofRelInt_8" ] (norm-result: 1)
   ∀ (a : Int) (f : ¬ (a < 0) → Int) (g : Int), 5 < a → (if h : ¬ (a < 0) then f h else g) = g ===>
-  ∀ (a : Int) (f : ¬ (a < 0) → Int) (g : Int) (h : 5 < a),
-    g = f (@Blaster.int_not_lt_of_lt 0 a
+  ∀ (a : Int) (f : Int.negSucc 0 < a → Int) (g : Int) (h : 5 < a),
+    g = f (@Blaster.int_sub_one_lt_of_not_lt a 0
+          (@Blaster.int_not_lt_of_lt 0 a
             (@Int.lt_trans 0 5 a
-              (@of_decide_eq_true ((0 : Int) < 5) (Int.decLt 0 5)
-                (@rfl Bool (@decide ((0 : Int) < 5) (Int.decLt 0 5))))
-              h))
+              (@of_decide_eq_true (0 < 5) (Int.decLt 0 5)
+                (@rfl Bool (@decide (0 < 5) (Int.decLt 0 5))))
+              h)))
 
--- 5 < a → (if h : 0 ≤ a then f h else g) = g ===> g = f (int_not_lt_of_lt 0 a (Int.lt_trans (of_decide_eq_true ..) h))
--- NOTE: the condition `0 ≤ a` is normalized to `¬ (a < 0)`
+-- 5 < a → (if h : 0 ≤ a then f h else g) = g ===>
+-- g = f (int_sub_one_lt_of_not_lt a 0 (int_not_lt_of_lt 0 a (Int.lt_trans 0 5 a (of_decide_eq_true ..) h)))
 #testOptimize [ "DerivedProofRelInt_9" ] (norm-result: 1)
   ∀ (a : Int) (f : 0 ≤ a → Int) (g : Int), 5 < a → (if h : 0 ≤ a then f h else g) = g ===>
-  ∀ (a : Int) (f : ¬ (a < 0) → Int) (g : Int) (h : 5 < a),
-    g = f (@Blaster.int_not_lt_of_lt 0 a
+  ∀ (a : Int) (f : Int.negSucc 0 < a → Int) (g : Int) (h : 5 < a),
+    g = f (@Blaster.int_sub_one_lt_of_not_lt a 0
+          (@Blaster.int_not_lt_of_lt 0 a
             (@Int.lt_trans 0 5 a
-              (@of_decide_eq_true ((0 : Int) < 5) (Int.decLt 0 5)
-                (@rfl Bool (@decide ((0 : Int) < 5) (Int.decLt 0 5))))
-              h))
+              (@of_decide_eq_true (0 < 5) (Int.decLt 0 5)
+                (@rfl Bool (@decide (0 < 5) (Int.decLt 0 5))))
+              h)))
 
--- a < -5 → (if h : ¬ (0 < a) then f h else g) = g ===> g = f (int_not_lt_of_lt a 0 (Int.lt_trans h (of_decide_eq_true ..)))
+-- a < -5 → (if h : ¬ (0 < a) then f h else g) = g ===>
+-- g = f (int_lt_add_one_of_not_lt 0 a (int_not_lt_of_lt a 0 (lt_trans a (-5) 0 h (of_decide_eq_true ..))))
 #testOptimize [ "DerivedProofRelInt_10" ] (norm-result: 1)
   ∀ (a : Int) (f : ¬ (0 < a) → Int) (g : Int), a < -5 → (if h : ¬ (0 < a) then f h else g) = g ===>
-  ∀ (a : Int) (f : ¬ (0 < a) → Int) (g : Int) (h : a < Int.negSucc 4),
-    g = f (@Blaster.int_not_lt_of_lt a 0
-            (@Int.lt_trans a (Int.negSucc 4) 0 h
-              (@of_decide_eq_true (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)
-                (@rfl Bool (@decide (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0))))))
+  ∀ (a : Int) (f : a < 1 → Int) (g : Int) (h : a < Int.negSucc 4),
+    g = f (@Blaster.int_lt_add_one_of_not_lt 0 a
+            (@Blaster.int_not_lt_of_lt a 0
+              (@Int.lt_trans a (Int.negSucc 4) 0 h
+                (@of_decide_eq_true (Int.negSucc 4 < 0) (Int.decLt (Int.negSucc 4) 0)
+                  (@rfl Bool (@decide (Int.negSucc 4 < 0) (Int.decLt (Int.negSucc 4) 0)))))))
 
--- a < -5 → (if h : a ≤ 0 then f h else g) = g ===> g = f (int_not_lt_of_lt a 0 (Int.lt_trans h (of_decide_eq_true ..)))
--- NOTE: the condition `a ≤ 0` is normalized to `¬ (0 < a)`
+-- a < -5 → (if h : a ≤ 0 then f h else g) = g ===>
+-- g = f (int_lt_add_one_of_not_lt 0 a (int_not_lt_of_lt a 0 (lt_trans a (-5) 0 h (of_decide_eq_true ..))))
 #testOptimize [ "DerivedProofRelInt_11" ] (norm-result: 1)
   ∀ (a : Int) (f : a ≤ 0 → Int) (g : Int), a < -5 → (if h : a ≤ 0 then f h else g) = g ===>
-  ∀ (a : Int) (f : ¬ (0 < a) → Int) (g : Int) (h : a < Int.negSucc 4),
-    g = f (@Blaster.int_not_lt_of_lt a 0
-            (@Int.lt_trans a (Int.negSucc 4) 0 h
-              (@of_decide_eq_true (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)
-                (@rfl Bool (@decide (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0))))))
+  ∀ (a : Int) (f : a < 1 → Int) (g : Int) (h : a < Int.negSucc 4),
+    g = f (@Blaster.int_lt_add_one_of_not_lt 0 a
+            (@Blaster.int_not_lt_of_lt a 0
+              (@Int.lt_trans a (Int.negSucc 4) 0 h
+                (@of_decide_eq_true (Int.negSucc 4 < 0) (Int.decLt (Int.negSucc 4) 0)
+                  (@rfl Bool (@decide (Int.negSucc 4 < 0) (Int.decLt (Int.negSucc 4) 0)))))))
 
 -- a = b → (if h : ¬ (a < b) then f h else g) = g ===> g = f (int_not_lt_left_of_eq a b h)
 #testOptimize [ "DerivedProofEqInt_1" ]
@@ -1015,6 +1324,87 @@ axiom kb' : (x : Bool) → ¬ (true = x) → Nat
     g = f (@Blaster.int_lt_zero_of_eq_lt_zero (Int.negSucc 4) a h
             (@of_decide_eq_true (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)
               (@rfl Bool (@decide (Int.negSucc 4 < (0 : Int)) (Int.decLt (Int.negSucc 4) 0)))))
+
+-- 5 < a → (if h : 4 < a then f h else g) = g ===> g = f (int_sub_one_lt_of_not_lt a 5 (int_not_lt_of_lt 5 a h))
+#testOptimize [ "DerivedProofRelInt_12" ] (norm-result: 1)
+  ∀ (a : Int) (f : 4 < a → Int) (g : Int), 5 < a → (if h : 4 < a then f h else g) = g ===>
+  ∀ (a : Int) (f : 4 < a → Int) (g : Int) (h : 5 < a),
+    g = f (@Blaster.int_sub_one_lt_of_not_lt a 5 (@Blaster.int_not_lt_of_lt 5 a h))
+
+-- -5 < a → (if h : -6 < a then f h else g) = g ===> g = f (int_sub_one_lt_of_not_lt a (-5) (int_not_lt_of_lt (-5) a h))
+#testOptimize [ "DerivedProofRelInt_13" ] (norm-result: 1)
+  ∀ (a : Int) (f : -6 < a → Int) (g : Int), -5 < a → (if h : -6 < a then f h else g) = g ===>
+  ∀ (a : Int) (f : Int.negSucc 5 < a → Int) (g : Int) (h : Int.negSucc 4 < a),
+    g = f (@Blaster.int_sub_one_lt_of_not_lt a (Int.negSucc 4) (@Blaster.int_not_lt_of_lt (Int.negSucc 4) a h))
+
+-- a < 5 → (if h : a < 6 then f h else g) = g ===> g = f (int_lt_add_one_of_not_lt 5 a (int_not_lt_of_lt a 5 h))
+#testOptimize [ "DerivedProofRelInt_14" ] (norm-result: 1)
+  ∀ (a : Int) (f : a < 6 → Int) (g : Int), a < 5 → (if h : a < 6 then f h else g) = g ===>
+  ∀ (a : Int) (f : a < 6 → Int) (g : Int) (h : a < 5),
+    g = f (@Blaster.int_lt_add_one_of_not_lt 5 a (@Blaster.int_not_lt_of_lt a 5 h))
+
+-- a < -5 → (if h : a < -4 then f h else g) = g ===> g = f (int_lt_add_one_of_not_lt (-5) a (int_not_lt_of_lt a (-5) h))
+#testOptimize [ "DerivedProofRelInt_15" ] (norm-result: 1)
+  ∀ (a : Int) (f : a < -4 → Int) (g : Int), a < -5 → (if h : a < -4 then f h else g) = g ===>
+  ∀ (a : Int) (f : a < Int.negSucc 3 → Int) (g : Int) (h : a < Int.negSucc 4),
+    g = f (@Blaster.int_lt_add_one_of_not_lt (Int.negSucc 4) a (@Blaster.int_not_lt_of_lt a (Int.negSucc 4) h))
+
+-- ¬ (c ∨ a < 5) → (if h : 4 < a then f h else g) = g ===> g = f (int_sub_one_lt_of_not_lt a 5 (And.right _ _ (and_not_from_not_or c (a < 5) h)))
+#testOptimize [ "DerivedProofRelInt_16" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop) (f : 4 < a → Int) (g : Int), ¬ (c ∨ a < 5) → (if h : 4 < a then f h else g) = g ===>
+  ∀ (a : Int) (c : Prop) (f : 4 < a → Int) (g : Int) (h : ¬ (c ∨ a < 5)),
+    g = f (@Blaster.int_sub_one_lt_of_not_lt a 5
+            (@And.right (¬ c) (¬ (a < 5)) (@Blaster.and_not_from_not_or c (a < 5) h)))
+
+-- ¬ (c ∨ -5 < a) → (if h : a < -4 then f h else g) = g ===>
+-- g = f (int_lt_add_one_of_not_lt (-5) a (And.right _ _ (and_not_from_not_or c (-5 < a) h)))
+#testOptimize [ "DerivedProofRelInt_17" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop) (f : a < -4 → Int) (g : Int), ¬ (c ∨ -5 < a) → (if h : a < -4 then f h else g) = g ===>
+  ∀ (a : Int) (c : Prop) (f : a < Int.negSucc 3 → Int) (g : Int) (h : ¬ (c ∨ Int.negSucc 4 < a)),
+    g = f (@Blaster.int_lt_add_one_of_not_lt (Int.negSucc 4) a
+            (@And.right (¬ c) (¬ (Int.negSucc 4 < a)) (@Blaster.and_not_from_not_or c (Int.negSucc 4 < a) h)))
+
+-- ¬ (c ∨ a < 5) → (if h : ¬ (4 = a) then f h else g) = g ===>
+-- g = f (int_not_eq_of_lt_left 4 a (int_sub_one_lt_of_not_lt a 5 (And.right _ _ (and_not_from_not_or c (a < 5) h))))
+#testOptimize [ "DerivedProofRelInt_18" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop) (f : ¬ (4 = a) → Int) (g : Int), ¬ (c ∨ a < 5) → (if h : ¬ (4 = a) then f h else g) = g ===>
+  ∀ (a : Int) (c : Prop) (f : ¬ (4 = a) → Int) (g : Int) (h : ¬ (c ∨ a < 5)),
+    g = f (@Blaster.int_not_eq_of_lt_left 4 a
+            (@Blaster.int_sub_one_lt_of_not_lt a 5
+              (@And.right (¬ c) (¬ (a < 5)) (@Blaster.and_not_from_not_or c (a < 5) h))))
+
+-- ¬ (c ∨ -5 < a) → (if h : ¬ (-4 = a) then f h else g) = g ===>
+-- g = f (int_not_eq_of_lt_left_sym a (-4) (int_lt_add_one_of_not_lt (-5) a (And.right _ _ (and_not_from_not_or c (-5 < a) h))))
+#testOptimize [ "DerivedProofRelInt_19" ] (norm-result: 1)
+  ∀ (a : Int) (c : Prop) (f : ¬ (-4 = a) → Int) (g : Int), ¬ (c ∨ -5 < a) → (if h : ¬ (-4 = a) then f h else g) = g ===>
+  ∀ (a : Int) (c : Prop) (f : ¬ (Int.negSucc 3 = a) → Int) (g : Int) (h : ¬ (c ∨ Int.negSucc 4 < a)),
+    g = f (@Blaster.int_not_eq_of_lt_left_sym a (Int.negSucc 3)
+            (@Blaster.int_lt_add_one_of_not_lt (Int.negSucc 4) a
+              (@And.right (¬ c) (¬ (Int.negSucc 4 < a)) (@Blaster.and_not_from_not_or c (Int.negSucc 4 < a) h))))
+
+-- 5 = a → (if h : a < 6 then f h else g) = g ===> g = f (int_lt_add_one_of_not_lt 5 a (int_not_lt_left_of_eq 5 a h))
+#testOptimize [ "DerivedProofEqInt_6" ] (norm-result: 1)
+  ∀ (a : Int) (f : a < 6 → Int) (g : Int), 5 = a → (if h : a < 6 then f h else g) = g ===>
+  ∀ (a : Int) (f : a < 6 → Int) (g : Int) (h : 5 = a),
+    g = f (@Blaster.int_lt_add_one_of_not_lt 5 a (@Blaster.int_not_lt_left_of_eq 5 a h))
+
+-- 5 = a → (if h : 4 < a then f h else g) = g ===> g = f (int_sub_one_lt_of_not_lt a 5 (int_not_lt_right_of_eq 5 a h))
+#testOptimize [ "DerivedProofEqInt_7" ] (norm-result: 1)
+  ∀ (a : Int) (f : 4 < a → Int) (g : Int), 5 = a → (if h : 4 < a then f h else g) = g ===>
+  ∀ (a : Int) (f : 4 < a → Int) (g : Int) (h : 5 = a),
+    g = f (@Blaster.int_sub_one_lt_of_not_lt a 5 (@Blaster.int_not_lt_right_of_eq 5 a h))
+
+-- 0 = a → (if h : -1 < a then f h else g) = g ===> g = f (int_sub_one_lt_of_not_lt a 0 (int_not_lt_right_of_eq 0 a h))
+#testOptimize [ "DerivedProofEqInt_8" ] (norm-result: 1)
+  ∀ (a : Int) (f : -1 < a → Int) (g : Int), 0 = a → (if h : -1 < a then f h else g) = g ===>
+  ∀ (a : Int) (f : Int.negSucc 0 < a → Int) (g : Int) (h : 0 = a),
+    g = f (@Blaster.int_sub_one_lt_of_not_lt a 0 (@Blaster.int_not_lt_right_of_eq 0 a h))
+
+-- 0 = a → (if h : a < 1 then f h else g) = g ===> g = f (int_lt_add_one_of_not_lt 0 a (int_not_lt_left_of_eq 0 a h))
+#testOptimize [ "DerivedProofEqInt_9" ] (norm-result: 1)
+  ∀ (a : Int) (f : a < 1 → Int) (g : Int), 0 = a → (if h : a < 1 then f h else g) = g ===>
+  ∀ (a : Int) (f : a < 1 → Int) (g : Int) (h : 0 = a),
+    g = f (@Blaster.int_lt_add_one_of_not_lt 0 a (@Blaster.int_not_lt_left_of_eq 0 a h))
 
 /-! Dependent if-then-else facts. -/
 

@@ -320,6 +320,8 @@ def arithEq? (op1 : Expr) (op2 : Expr) : TranslateEnvT (Option Expr) := do
   return none
 
 /-- Given `op1` and `op2` corresponding to the operands for `Eq`, perform the following:
+     - When `op1 := 0 ∧ op2 := n.log2`
+         - return `some `n < 2`
      - When `op1 := N ∧ op2 := n.log2`
          - return `some `¬ (n < 2 ^ N) ∧ n < 2 ^ (N + 1)`
      - Otherwise:

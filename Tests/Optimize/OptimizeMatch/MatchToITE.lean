@@ -417,13 +417,13 @@ def iteHeqNamedPatternNat (x : Nat) (y : Nat) (g : (x : Nat) → x = 2 → Nat) 
           Blaster.dite' (1 = y ∧ 2 = x)
           (λ _ => Nat.add (g 2 (by rfl)) (f 1 (by rfl)))
           (λ _ =>
-            Blaster.dite' (x < 4)
+            Blaster.dite' (3 < x)
+            (λ _ => Nat.add y (Nat.add x (Nat.add (Nat.add (Nat.sub x 2) (Nat.sub x 4)) (Nat.sub x 1))))
             (λ _ =>
-              Blaster.dite' ((¬ x < 2) ∧ (¬ y < 5))
+              Blaster.dite' (1 < x ∧ 4 < y)
               (λ _ => Nat.mul (Nat.mul (Nat.mul (Nat.add x (Nat.sub x 2)) (Nat.sub y 5)) (Nat.sub y 2)) (Nat.sub y 1))
               (λ _ => Nat.mul 6 (Nat.mul x (Nat.sub x 2)))
-            )
-            (λ _ => Nat.add y (Nat.add x (Nat.add (Nat.add (Nat.sub x 2) (Nat.sub x 4)) (Nat.sub x 1))))))))
+            )))))
 
 /-! Test cases to validate when match expression must NOT be normalized to "ite". -/
 

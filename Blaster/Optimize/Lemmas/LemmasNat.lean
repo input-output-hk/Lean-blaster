@@ -86,6 +86,14 @@ protected theorem sub_min_nat_of_eq (N1 N2 a b : Nat) (h : N1 + a = N2 + b) :
     N1 - Nat.min N1 N2 + a = N2 - Nat.min N1 N2 + b := by
     by_cases h : N1 ≤ N2 <;> simp [Nat.min_def, h] <;> omega
 
+protected theorem nat_sub_one_lt_of_not_lt {a b : Nat} (h1 : ¬ 0 = b) (h2 : ¬ (a < b)) : b - 1 < a := by omega
+
+protected theorem nat_lt_add_one_of_not_lt {a b : Nat} (h : ¬ (a < b)) : b < a + 1 := by omega
+
+protected theorem nat_not_lt_add_one_of_lt {a b : Nat} (h : a < b) : ¬ (b < a + 1) := by omega
+
+protected theorem nat_not_sub_one_lt_of_lt {a b : Nat} (h : a < b) : ¬ (b - 1 < a) := by omega
+
 /-- Return `Blaster.nat_not_lt_of_lt` const expression and cache result. -/
 def mkNat_not_lt_of_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.nat_not_lt_of_lt)
 
@@ -130,5 +138,17 @@ def mkNat_zero_lt_of_not_lt_neq : TranslateEnvT Expr := mkExpr (mkConst ``Blaste
 
 /-- Return `Blaster.sub_min_nat_of_eq` const expression and cache result. -/
 def mkNat_sub_min_nat_of_eq : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.sub_min_nat_of_eq)
+
+/-- Return `Blaster.nat_sub_one_lt_of_not_lt` const expression and cache result. -/
+def mkNat_sub_one_lt_of_not_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.nat_sub_one_lt_of_not_lt)
+
+/-- Return `Blaster.nat_lt_add_one_of_not_lt` const expression and cache result. -/
+def mkNat_lt_add_one_of_not_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.nat_lt_add_one_of_not_lt)
+
+/-- Return `Blaster.nat_not_lt_add_one_of_lt` const expression and cache result. -/
+def mkNat_not_lt_add_one_of_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.nat_not_lt_add_one_of_lt)
+
+/-- Return `Blaster.nat_not_sub_one_lt_of_lt` const expression and cache result. -/
+def mkNat_not_sub_one_lt_of_lt : TranslateEnvT Expr := mkExpr (mkConst ``Blaster.nat_not_sub_one_lt_of_lt)
 
 end Blaster

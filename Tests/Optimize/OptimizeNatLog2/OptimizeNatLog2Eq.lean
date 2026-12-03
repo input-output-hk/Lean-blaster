@@ -22,8 +22,9 @@ namespace Test.OptimizeNatLog2Eq
 -- ∀ (x : Nat), 0 = Nat.log2 x ===> ∀ (x : Nat), x < 2
 #testOptimize [ "Log2EqZero_2" ] (norm-result: 1) ∀ (x : Nat), 0 = Nat.log2 x ===> ∀ (x : Nat), x < 2
 
--- ∀ (x : Nat), Nat.log2 x ≠ 0 ===> ∀ (x : Nat), ¬ (x < 2)
-#testOptimize [ "Log2EqZero_3" ] (norm-result: 1) ∀ (x : Nat), Nat.log2 x ≠ 0 ===> ∀ (x : Nat), ¬ x < 2
+-- ∀ (x : Nat), Nat.log2 x ≠ 0 ===> ∀ (x : Nat), 1 < x
+-- NOTE: ¬ (x < 2) is reduced to 1 < x
+#testOptimize [ "Log2EqZero_3" ] (norm-result: 1) ∀ (x : Nat), Nat.log2 x ≠ 0 ===> ∀ (x : Nat), 1 < x
 
 -- ∀ (x : Nat), Nat.log2 x = 0 → x < 2 ===> True
 #testOptimize [ "Log2EqZero_4" ] ∀ (x : Nat), Nat.log2 x = 0 → x < 2 ===> True
@@ -46,26 +47,25 @@ namespace Test.OptimizeNatLog2Eq
 
 /-! Test cases for simplification rule `N = n.log2 ==> ¬ (n < "2 ^ N") ∧ n < "2 ^ (N + 1)"`. -/
 
--- ∀ (x : Nat), Nat.log2 x = 3 ===> ∀ (x : Nat), ¬ (x < 8) ∧ x < 16
+-- ∀ (x : Nat), Nat.log2 x = 3 ===> ∀ (x : Nat), x < 16 ∧ 7 < x
 #testOptimize [ "Log2EqCst_1" ] (norm-result: 1)
-  ∀ (x : Nat), Nat.log2 x = 3 ===> ∀ (x : Nat), ¬ (x < 8) ∧ x < 16
+  ∀ (x : Nat), Nat.log2 x = 3 ===> ∀ (x : Nat), x < 16 ∧ 7 < x
 
--- ∀ (x : Nat), 3 = Nat.log2 x ===> ∀ (x : Nat), ¬ (x < 8) ∧ x < 16
+-- ∀ (x : Nat), 3 = Nat.log2 x ===> ∀ (x : Nat), x < 16 ∧ 7 < x
 #testOptimize [ "Log2EqCst_2" ] (norm-result: 1)
-  ∀ (x : Nat), 3 = Nat.log2 x ===> ∀ (x : Nat), ¬ (x < 8) ∧ x < 16
+  ∀ (x : Nat), 3 = Nat.log2 x ===> ∀ (x : Nat), x < 16 ∧ 7 < x
 
--- ∀ (x : Nat), Nat.log2 x = 1 ===> ∀ (x : Nat), ¬ (x < 2) ∧ x < 4
+-- ∀ (x : Nat), Nat.log2 x = 1 ===> ∀ (x : Nat), x < 4 ∧ 1 < x
 #testOptimize [ "Log2EqCst_3" ] (norm-result: 1)
-  ∀ (x : Nat), Nat.log2 x = 1 ===> ∀ (x : Nat), ¬ (x < 2) ∧ x < 4
+  ∀ (x : Nat), Nat.log2 x = 1 ===> ∀ (x : Nat), x < 4 ∧ 1 < x
 
--- ∀ (x : Nat), 2 = Nat.log2 (x + 1) ===> ∀ (x : Nat), ¬ (x < 3) ∧ x < 7
--- restart: `¬ (1 + x < 4) ∧ 1 + x < 8` is further simplified
+-- ∀ (x : Nat), 2 = Nat.log2 (x + 1) ===> ∀ (x : Nat), x < 7 ∧ 2 < x
 #testOptimize [ "Log2EqCst_4" ] (norm-result: 1)
-  ∀ (x : Nat), 2 = Nat.log2 (x + 1) ===> ∀ (x : Nat), ¬ (x < 3) ∧ x < 7
+  ∀ (x : Nat), 2 = Nat.log2 (x + 1) ===> ∀ (x : Nat), x < 7 ∧ 2 < x
 
--- ∀ (x : Nat), Nat.log2 x = 1 → False ===> ∀ (x : Nat), ¬ (¬ (x < 2) ∧ x < 4)
+-- ∀ (x : Nat), Nat.log2 x = 1 → False ===> ∀ (x : Nat), ¬ (x < 4 ∧ 1 < x)
 #testOptimize [ "Log2EqCst_5" ] (norm-result: 1)
-  ∀ (x : Nat), Nat.log2 x = 1 → False ===> ∀ (x : Nat), ¬ (¬ (x < 2) ∧ x < 4)
+  ∀ (x : Nat), Nat.log2 x = 1 → False ===> ∀ (x : Nat), ¬ (x < 4 ∧ 1 < x)
 
 -- ∀ (x : Nat), Nat.log2 x = 3 → 8 ≤ x ===> True
 #testOptimize [ "Log2EqCst_6" ] ∀ (x : Nat), Nat.log2 x = 3 → 8 ≤ x ===> True

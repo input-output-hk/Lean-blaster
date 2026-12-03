@@ -29,7 +29,7 @@ axiom k7_pos : ∀ (a z : Nat), 0 < a → k7 a z = z
 #testOptimize [ "ExtPosNat_1" ] (norm-result: 1) ∀ (z w : Nat), k7 5 z = w ===> ∀ (z w : Nat), z = w
 #testOptimize [ "ExtPosNat_2" ] (norm-result: 1) ∀ (n z w : Nat), k7 (n + 1) z = w ===> ∀ (z w : Nat), z = w
 #testOptimize [ "ExtPosNat_3" ] (norm-result: 1) ∀ (n z w : Nat), 5 < n → k7 n z = w ===> ∀ (n z w : Nat), 5 < n → z = w
-#testOptimize [ "ExtPosNat_4" ] (norm-result: 1) ∀ (n z w : Nat), 5 ≤ n → k7 n z = w ===> ∀ (n z w : Nat), ¬ (n < 5) → z = w
+#testOptimize [ "ExtPosNat_4" ] (norm-result: 1) ∀ (n z w : Nat), 5 ≤ n → k7 n z = w ===> ∀ (n z w : Nat), 4 < n → z = w
 -- premise reduced to `False`: no rewriting
 #testOptimize [ "ExtPosNat_5" ] (norm-result: 1) ∀ (z w : Nat), k7 0 z = w ===> ∀ (z w : Nat), w = k7 0 z
 #testOptimize [ "ExtPosNat_6" ] (norm-result: 1) ∀ (n z w : Nat), k7 (n * 0) z = w ===> ∀ (z w : Nat), w = k7 0 z

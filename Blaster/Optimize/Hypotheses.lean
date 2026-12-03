@@ -138,7 +138,7 @@ def nonZeroIntInHyps (e : Expr) : TranslateEnvT Bool := do
 
 /-- Return `true` only when one of the following conditions is satisfied:
       - e := N ∧ N ≥ 0
-      - ¬ (e < 0) := _ ∈ hypothesisContext.hypothesisMap
+      - -1 < e := _ ∈ hypothesisContext.hypothesisMap
 -/
 @[always_inline, inline]
 def geqZeroIntInHyps (e : Expr) : TranslateEnvT Bool := do
@@ -146,13 +146,12 @@ def geqZeroIntInHyps (e : Expr) : TranslateEnvT Bool := do
  | .some (.ofNat _) => return true
  | .some _          => return false
  | .none =>
-     let zero_int ← mkIntLitExpr (Int.ofNat 0)
-     let lt_zero ← mkIntLtExpr e zero_int
-     hypMapContains (← mkAppExpr (← mkPropNotOp) lt_zero)
+     let intLit ← mkIntLitExpr (-1)
+     hypMapContains (← mkIntLtExpr intLit e)
 
 /-- Return `true` only when one of the following conditions is satisfied:
       - e := N ∧ N ≤ 0
-      - ¬ (0 < e) := _ ∈ hypothesisContext.hypothesisMap
+      - e < 1 := _ ∈ hypothesisContext.hypothesisMap
 -/
 @[always_inline, inline]
 def leqZeroIntInHyps (e : Expr) : TranslateEnvT Bool := do
@@ -161,9 +160,8 @@ def leqZeroIntInHyps (e : Expr) : TranslateEnvT Bool := do
  | .some (.ofNat _) => return false
  | .some _          => return true
  | .none =>
-     let zero_int ← mkIntLitExpr (Int.ofNat 0)
-     let zero_lt ← mkIntLtExpr zero_int e
-     hypMapContains (← mkAppExpr (← mkPropNotOp) zero_lt)
+     let intLit ← mkIntLitExpr 1
+     hypMapContains (← mkIntLtExpr e intLit)
 
 @[always_inline, inline]
 def updateHypMap (e : Expr) (fv : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit := do
@@ -177,27 +175,49 @@ def updateHypMap (e : Expr) (fv : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit
 
 
 /-- Given `ne` the operand for expression `¬ ne` referenced by hypothesis `h`, perform the following:
-     - When `e := ¬ (0 < a) ∧ Type(a) = Nat`
+     - When `ne := 0 < a ∧ Type(a) = Nat`
          - add `0 = a := Blaster.nat_zero_eq_of_not_zero_lt a h` to hypothesisMap
 
-     - When `e := ¬ (a < N) ∧ Type(a) = Nat ∧ N ≠ 0`
+     - When `ne := N < a ∧ Type(a) = Nat ∧ N ≠ 0`
+         - add `a < "N + 1" := Blaster.nat_lt_add_one_of_not_lt N a h` to hypothesisMap
+         - add `¬ (N + 1 = a) := Blaster.nat_not_eq_of_lt_left_sym a (N + 1)
+                                    (Blaster.nat_lt_add_one_of_not_lt N a h)` to hypothesisMap
+
+     - When `ne := a < N ∧ Type(a) = Nat ∧ N ≠ 0`
          - add `0 < a := Blaster.nat_zero_lt_of_not_lt_neq a N h (← mkOfDecideEqProof (¬ (0 = N)) true)` to hypothesisMap
          - add `¬ (0 = a) := Blaster.nat_not_zero_eq_of_zero_lt a
                              (Blaster.nat_zero_lt_of_not_lt_neq a N h (← mkOfDecideEqProof (¬ (0 = N)) true))` to hypothesisMap
+         - add `"N - 1" < a := Blaster.nat_sub_one_lt_of_not_lt a N (← mkOfDecideEqProof (¬ (0 = N)) true) h` to hypothesisMap
+         - add `¬ (N - 1 = a) := Blaster.nat_not_eq_of_lt_left (N - 1) a
+                                  (Blaster.nat_sub_one_lt_of_not_lt a N (← mkOfDecideEqProof (¬ (0 = N)) true) h)` to hypothesisMap
 
-     - When `e := ¬ (0 = a) ∧ Type(a) = Nat`
+     - When `ne := 0 = a ∧ Type(a) = Nat`
          - add `0 < a := Blaster.nat_zero_lt_of_not_zero_e a h` to hypothesisMap
 -/
 def addNotRelNatFacts (ne : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit:= do
  if let some (Expr.const ``Nat _, _inst, op1, op2) := lt? ne then
-   if let some 0 := isNatValue? op1 then
-     -- case : e := ¬ (0 < a) ∧ Type(a) = Nat
-     let eqFact ← mkNatEqExpr op1 op2
-     let eq_proof ← mkApp2Expr (← mkNat_zero_eq_of_not_zero_lt) op2 h
-     updateHypMap eqFact eq_proof nextCtxId
+   if let some n := isNatValue? op1 then
+     if n == 0 then
+       -- case : ne := 0 < a ∧ Type(a) = Nat
+       let eqFact ← mkNatEqExpr op1 op2
+       let eq_proof ← mkApp2Expr (← mkNat_zero_eq_of_not_zero_lt) op2 h
+       -- add `0 = a := Blaster.nat_zero_eq_of_not_zero_lt a h` to hypothesisMap
+       updateHypMap eqFact eq_proof nextCtxId
+     else
+       -- case : ne := N < a ∧ Type(a) = Nat ∧ N ≠ 0
+       let nPlus ← mkNatLitExpr (n + 1)
+       let ltFact ← mkNatLtExpr op2 nPlus
+       let lt_proof ← mkApp3Expr (← mkNat_lt_add_one_of_not_lt) op1 op2 h
+       -- add `a < "N + 1" := Blaster.nat_lt_add_one_of_not_lt N a h` to hypothesisMap
+       updateHypMap ltFact lt_proof nextCtxId
+       let notOp ← mkPropNotOp
+       let neqAddFact ← mkAppExpr notOp (← mkNatEqExpr nPlus op2)
+       let neqAdd_proof ← mkApp3Expr (← mkNat_not_eq_of_lt_left_sym) op2 nPlus lt_proof
+       -- add `¬ (N + 1 = a) := Blaster.nat_not_eq_of_lt_left_sym a (N + 1) ...` to hypothesisMap
+       updateHypMap neqAddFact neqAdd_proof nextCtxId
    if let some n := isNatValue? op2 then
      unless n == 0 do
-       -- case : e := ¬ (a < N) ∧ Type(a) = Nat ∧ N ≠ 0
+       -- case : ne := a < N ∧ Type(a) = Nat ∧ N ≠ 0
        let zeroNat ← mkNatLitExpr 0
        let ltFact ← mkNatLtExpr zeroNat op1
        let notOp ← mkPropNotOp
@@ -211,23 +231,42 @@ def addNotRelNatFacts (ne : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT
        let neq_proof ← mkApp2Expr (← mkNat_not_zero_eq_of_zero_lt) op1 lt_proof
        -- add `¬ (0 = a) := Blaster.nat_not_zero_eq_of_zero_lt a ...` to hypothesisMap
        updateHypMap neqFact neq_proof nextCtxId
+       let natLit ← mkNatLitExpr (n - 1)
+       let ltSubFact ← mkNatLtExpr natLit op1
+       let ltSub_proof ← mkApp4Expr (← mkNat_sub_one_lt_of_not_lt) op1 op2 neqHyp_proof h
+       -- add `"N - 1" < a := Blaster.nat_sub_one_lt_of_not_lt a ...` to hypothesisMap
+       updateHypMap ltSubFact ltSub_proof nextCtxId
+       let neqMinusFact ← mkAppExpr notOp (← mkNatEqExpr natLit op1)
+       let neqMinus_proof ← mkApp3Expr (← mkNat_not_eq_of_lt_left) natLit op1 ltSub_proof
+       -- add `¬ (N - 1 = a) := Blaster.nat_not_eq_of_lt_left (N - 1) a ...` to hypothesisMap
+       updateHypMap neqMinusFact neqMinus_proof nextCtxId
 
  if let some (Expr.const ``Nat _, op1, op2) := eq? ne then
    if let some 0 := isNatValue? op1 then
-     -- case : e := ¬ (0 = a) ∧ Type(a) = Nat
+     -- case : ne := 0 = a ∧ Type(a) = Nat
      let ltFact ← mkNatLtExpr op1 op2
      let lt_proof ← mkApp2Expr (← mkNat_zero_lt_of_not_zero_eq) op2 h
      updateHypMap ltFact lt_proof nextCtxId
 
 /-- Given `ne` the operand for expression `¬ ne` referenced by hypothesis `h`, perform the following:
-     - When `e := ¬ (a < N) ∧ Type(a) = Int ∧ N > 0`
+     - When `ne := a < N ∧ Type(a) = Int`
+        - add `N - 1 < a := Blaster.int_sub_one_lt_of_not_lt a N h` to hypothesisMap
+        - add `¬ (N - 1 = a) := Blaster.int_not_eq_of_lt_left (N - 1) a
+                                 (Blaster.int_sub_one_lt_of_not_lt a N h)` to hypothesisMap
+
+        - When N > 0:
           - add `0 < a := Blaster.int_zero_lt_of_nlt_zero_lt a N h (← mkOfDecideEqProof (0 < N)) true)` to hypothesisMap
           - add `¬ (0 = a) := Blaster.int_not_zero_eq_of_zero_lt a
                               (Blaster.int_zero_lt_of_nlt_zero_lt a N h (← mkOfDecideEqProof (0 < N)) true))` to hypothesisMap
           - add `¬ (a < 0) := Blaster.int_not_lt_of_lt 0 a
                               (Blaster.int_zero_lt_of_nlt_zero_lt a N h (← mkOfDecideEqProof (0 < N)) true))` to hypothesisMap
 
-     - When `e := ¬ (N < a) ∧ Type(a) = Int ∧ N < 0`
+     - When `ne := N < a ∧ Type(a) = Int`
+        - add `a < N + 1 := Blaster.int_lt_add_one_of_not_lt N a h` to hypothesisMap
+        - add `¬ (N + 1 = a) := Blaster.int_not_eq_of_lt_left_sym a (N + 1)
+                                 (Blaster.int_lt_add_one_of_not_lt N a h)` to hypothesisMap
+
+        - When N < 0:
           - add `a < 0 := Blaster.int_lt_zero_of_nlt_lt_zero a N h (← mkOfDecideEqProof (N < 0)) true)` to hypothesisMap
           - add `¬ (0 = a) := Blaster.int_not_zero_eq_of_lt_zero a
                               (Blaster.int_lt_zero_of_nlt_lt_zero a N h (← mkOfDecideEqProof (N < 0)) true))` to hypothesisMap
@@ -237,8 +276,19 @@ def addNotRelNatFacts (ne : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT
 def addNotRelIntFacts (ne : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit:= do
  if let some (Expr.const ``Int _, _inst, op1, op2) := lt? ne then
    if let some n := isIntValue? op2 then
+     -- case : ne := a < N ∧ Type(a) = Int
+     let nMinus ← mkIntLitExpr (n - 1)
+     let ltSubFact ← mkIntLtExpr nMinus op1
+     let ltSub_proof ← mkApp3Expr (← mkInt_sub_one_lt_of_not_lt) op1 op2 h
+     -- add `N - 1 < a := Blaster.int_sub_one_lt_of_not_lt a N h` to hypothesisMap
+     updateHypMap ltSubFact ltSub_proof nextCtxId
+     let notOp ← mkPropNotOp
+     let neqSubFact ← mkAppExpr notOp (← mkIntEqExpr nMinus op1)
+     let neqSub_proof ← mkApp3Expr (← mkInt_not_eq_of_lt_left) nMinus op1 ltSub_proof
+     updateHypMap neqSubFact neqSub_proof nextCtxId
+     -- add `¬ (N - 1 = a) := Blaster.int_not_eq_of_lt_left (N - 1) a ...` to hypothesisMap
      unless n ≤ 0 do
-       -- case : e := ¬ (a < N) ∧ Type(a) = Int ∧ N > 0
+       -- case : N > 0
        let zeroInt ← mkIntLitExpr 0
        let ltFact ← mkIntLtExpr zeroInt op1
        let ltHyp ← mkIntLtExpr zeroInt op2
@@ -246,7 +296,6 @@ def addNotRelIntFacts (ne : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT
        let lt_proof ← mkApp4Expr (← mkInt_zero_lt_of_nlt_zero_lt) op1 op2 h ltHyp_proof
        -- add `0 < a := Blaster.int_zero_lt_of_nlt_zero_lt a N h (← mkOfDecideEqProof (0 < N)) true)` to hypothesisMap
        updateHypMap ltFact lt_proof nextCtxId
-       let notOp ← mkPropNotOp
        let neqFact ← mkAppExpr notOp (← mkIntEqExpr zeroInt op1)
        let neq_proof ← mkApp2Expr (← mkInt_not_zero_eq_of_zero_lt) op1 lt_proof
        -- add `¬ (0 = a) := Blaster.int_not_zero_eq_of_zero_lt a ...` to hypothesisMap
@@ -256,8 +305,19 @@ def addNotRelIntFacts (ne : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT
        -- add `¬ (a < 0) := Blaster.int_not_lt_of_lt 0 a ...` to hypothesisMap
        updateHypMap nltFact nlt_proof nextCtxId
    if let some n := isIntValue? op1 then
+     -- case : ne := N < a ∧ Type(a) = Int
+     let nPlus ← mkIntLitExpr (n + 1)
+     let ltAddFact ← mkIntLtExpr op2 nPlus
+     let ltAdd_proof ← mkApp3Expr (← mkInt_lt_add_one_of_not_lt) op1 op2 h
+     -- add `a < N + 1 := Blaster.int_lt_add_one_of_not_lt N a h` to hypothesisMap
+     updateHypMap ltAddFact ltAdd_proof nextCtxId
+     let notOp ← mkPropNotOp
+     let neqAddFact ← mkAppExpr notOp (← mkIntEqExpr nPlus op2)
+     let neqAdd_proof ← mkApp3Expr (← mkInt_not_eq_of_lt_left_sym) op2 nPlus ltAdd_proof
+     -- add `¬ (N + 1 = a) := Blaster.int_not_eq_of_lt_left_sym a (N + 1) ...` to hypothesisMap
+     updateHypMap neqAddFact neqAdd_proof nextCtxId
      unless n ≥ 0 do
-       -- case : e := ¬ (N < a) ∧ Type(a) = Int ∧ N < 0
+       -- case : N < 0
        let zeroInt ← mkIntLitExpr 0
        let ltFact ← mkIntLtExpr op2 zeroInt
        let ltHyp ← mkIntLtExpr op1 zeroInt
@@ -265,7 +325,6 @@ def addNotRelIntFacts (ne : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT
        let lt_proof ← mkApp4Expr (← mkInt_lt_zero_of_nlt_lt_zero) op2 op1 h ltHyp_proof
        -- add `a < 0 := Blaster.int_lt_zero_of_nlt_lt_zero a N h (← mkOfDecideEqProof (N < 0)) true)` to hypothesisMap
        updateHypMap ltFact lt_proof nextCtxId
-       let notOp ← mkPropNotOp
        let neqFact ← mkAppExpr notOp (← mkIntEqExpr zeroInt op2)
        let neq_proof ← mkApp2Expr (← mkInt_not_zero_eq_of_lt_zero) op2 lt_proof
        -- add `¬ (0 = a) := Blaster.int_not_zero_eq_of_lt_zero a ...` to hypothesisMap
@@ -527,15 +586,31 @@ def addNotAndFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Uni
         - Otherwise
             - add `¬ (b = a) := Blaster.int_not_eq_of_lt_left_sym a b h` to hypothesisMap
 
-     - When `e := N < a ∧ Type(a) = Int ∧ N > 0`
-          - add `¬ (0 = a) := Blaster.int_not_zero_eq_of_lt_zero_lt N a h (← mkOfDecideEqProof (0 < N) true)` to hypothesisMap
-          - add `0 < a := Int.lt_trans 0 N a (← mkOfDecideEqProof (0 < N) true) h` to hypothesisMap
-          - add `¬ (a < 0) := Blaster.int_not_lt_of_lt 0 a (Int.lt_trans 0 N a (← mkOfDecideEqProof (0 < N) true) h)` to hypothesisMap
+        - When `e := N < a ∧ Type(a) = Int`
+           - add `¬ (a < "N + 1") := Blaster.int_not_lt_add_one_of_lt N a h` to hypothesisMap
+           - add `"N - 1" < a` := Blaster.int_sub_one_lt_of_not_lt a N (Blaster.int_not_lt_of_lt N a h)` to hypothesisMap
 
-     - When `e := a < N ∧ Type(a) = Int ∧ N < 0`
-          - add `¬ (0 = a) := Blaster.int_not_zero_eq_of_lt_lt_zero a N h (← mkOfDecideEqProof (N < 0) true)` to hypothesisMap
-          - add `a < 0 := Int.lt_trans a N 0 h (← mkOfDecideEqProof (N < 0) true)` to hypothesisMap
-          - add `¬ (0 < a) := Blaster.int_not_lt_of_lt a 0 (Int.lt_trans a N 0 h (← mkOfDecideEqProof (N < 0) true))` to hypothesisMap
+           - When N > 0:
+             - add `¬ (0 = a) := Blaster.int_not_zero_eq_of_lt_zero_lt N a h (← mkOfDecideEqProof (0 < N) true)` to hypothesisMap
+             - add `0 < a := Int.lt_trans 0 N a (← mkOfDecideEqProof (0 < N) true) h` to hypothesisMap
+             - add `¬ (a < 0) := Blaster.int_not_lt_of_lt 0 a (Int.lt_trans 0 N a (← mkOfDecideEqProof (0 < N) true) h)` to hypothesisMap
+             - add `¬ (a < 1) := Blaster.int_not_lt_add_one_of_lt 0 a
+                                   (Int.lt_trans 0 N a (← mkOfDecideEqProof (0 < N) true) h)` to hypothesisMap
+             - add `-1 < a := Blaster.int_sub_one_lt_of_not_lt a 0
+                               (Blaster.int_not_lt_of_lt 0 a (Int.lt_trans 0 N a (← mkOfDecideEqProof (0 < N) true) h))` to hypothesisMap
+
+        - When `e := a < N ∧ Type(a) = Int`
+            - add `¬ ("N - 1" < a) := Blaster.int_not_sub_one_lt_of_lt a N h` to hypothesisMap
+            - add `a < N + 1 := Blaster.int_lt_add_one_of_not_lt N a (Blaster.int_not_lt_of_lt a N h)` to hypothesisMap
+
+            - When N < 0:
+              - add `¬ (0 = a) := Blaster.int_not_zero_eq_of_lt_lt_zero a N h (← mkOfDecideEqProof (N < 0) true)` to hypothesisMap
+              - add `a < 0 := Int.lt_trans a N 0 h (← mkOfDecideEqProof (N < 0) true)` to hypothesisMap
+              - add `¬ (0 < a) := Blaster.int_not_lt_of_lt a 0 (Int.lt_trans a N 0 h (← mkOfDecideEqProof (N < 0) true))` to hypothesisMap
+              - add `¬ (-1 < a) := Blaster.int_not_sub_one_lt_of_lt a 0
+                                    (Int.lt_trans a N 0 h (← mkOfDecideEqProof (N < 0) true))` to hypothesisMap
+              - add `a < 1 := Blaster.int_lt_add_one_of_not_lt 0 a
+                                (Blaster.int_not_lt_of_lt 0 a (Int.lt_trans 0 N a (← mkOfDecideEqProof (0 < N) true) h))` to hypothesisMap
 
 -/
 def addRelIntFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit := do
@@ -558,8 +633,18 @@ def addRelIntFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Uni
       -- add `¬ (b = a) := Blaster.int_not_eq_of_lt_left_sym a b h` to hypothesisMap
       updateHypMap (← mkAppExpr notOp eqExpr) neq_proof nextCtxId
     if let some n1 := isIntValue? op1 then
+      -- case : e := N < a ∧ Type(a) = Int
+      let ltAddExpr ← mkIntLtExpr op2 (← mkIntLitExpr (n1 + 1))
+      let nltAddFact ← mkAppExpr notOp ltAddExpr
+      -- add `¬ (a < "N + 1") := Blaster.int_not_lt_add_one_of_lt N a h` to hypothesisMap
+      let nltAdd_proof ← mkApp3Expr (← mkInt_not_lt_add_one_of_lt) op1 op2 h
+      updateHypMap nltAddFact nltAdd_proof nextCtxId
+      let ltSubFact ← mkIntLtExpr (← mkIntLitExpr (n1 - 1)) op2
+      let ltSub_proof ← mkApp3Expr (← mkInt_sub_one_lt_of_not_lt) op2 op1 lt_proof
+      -- add `"N - 1" < a` := Blaster.int_sub_one_lt_of_not_lt a N ...` to hypothesisMap
+      updateHypMap ltSubFact ltSub_proof nextCtxId
       unless n1 ≤ 0 do
-       -- case : e := N < a ∧ Type(a) = Int ∧ N > 0
+       -- case : N > 0
        let zeroInt ← mkIntLitExpr 0
        let ltHyp ← mkIntLtExpr zeroInt op1
        let neqFact ← mkAppExpr notOp (← mkIntEqExpr zeroInt op2)
@@ -568,16 +653,34 @@ def addRelIntFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Uni
        -- add `¬ (0 = a) := Blaster.int_not_zero_eq_of_lt_zero_lt N a h (← mkOfDecideEqProof (0 < N) true)` to hypothesisMap
        updateHypMap neqFact neq_proof nextCtxId
        let ltFact ← mkIntLtExpr zeroInt op2
-       let lt_proof ← mkApp5Expr (← mkInt_lt_trans) zeroInt op1 op2 ltHyp_proof h
+       let ltzero_proof ← mkApp5Expr (← mkInt_lt_trans) zeroInt op1 op2 ltHyp_proof h
        -- add `0 < a := Int.lt_trans 0 N a (← mkOfDecideEqProof (0 < N) true) h` to hypothesisMap
-       updateHypMap ltFact lt_proof nextCtxId
-       let nlt_proof ← mkApp3Expr (← mkInt_not_lt_of_lt) zeroInt op2 lt_proof
+       updateHypMap ltFact ltzero_proof nextCtxId
+       let nlt_proof ← mkApp3Expr (← mkInt_not_lt_of_lt) zeroInt op2 ltzero_proof
        let nltFact ← mkAppExpr notOp (← mkIntLtExpr op2 zeroInt)
        -- add `¬ (a < 0) := Blaster.int_not_lt_of_lt 0 a (Int.lt_trans 0 N a (← mkOfDecideEqProof (0 < N) true) h)` to hypothesisMap
        updateHypMap nltFact nlt_proof nextCtxId
+       let nltOneFact ← mkAppExpr notOp (← mkIntLtExpr op2 (← mkIntLitExpr 1))
+       let nltOne_proof ← mkApp3Expr (← mkInt_not_lt_add_one_of_lt) zeroInt op2 ltzero_proof
+       updateHypMap nltOneFact nltOne_proof nextCtxId
+       -- add `¬ (a < 1) := Blaster.int_not_lt_add_one_of_lt 0 a ...` to hypothesisMap
+       let negOneLtFact ← mkIntLtExpr (← mkIntLitExpr (-1)) op2
+       let negOneLt_proof ← mkApp3Expr (← mkInt_sub_one_lt_of_not_lt) op2 zeroInt nlt_proof
+       -- add `-1 < a := Blaster.int_sub_one_lt_of_not_lt a 0 ...` to hypothesisMap
+       updateHypMap negOneLtFact negOneLt_proof nextCtxId
     if let some n2 := isIntValue? op2 then
+      -- case : e := a < N ∧ Type(a) = Int
+      let ltSubExpr ← mkIntLtExpr (← mkIntLitExpr (n2 - 1)) op1
+      let nltSubFact ← mkAppExpr notOp ltSubExpr
+      let nltSub_proof ← mkApp3Expr (← mkInt_not_sub_one_lt_of_lt) op1 op2 h
+      -- add `¬ ("N - 1" < a) := Blaster.int_not_sub_one_lt_of_lt a N h` to hypothesisMap
+      updateHypMap nltSubFact nltSub_proof nextCtxId
+      let ltAddFact ← mkIntLtExpr op1 (← mkIntLitExpr (n2 + 1))
+      let ltAdd_proof ← mkApp3Expr (← mkInt_lt_add_one_of_not_lt) op2 op1 lt_proof
+      -- add `a < N + 1 := Blaster.int_lt_add_one_of_not_lt N a ...` to hypothesisMap
+      updateHypMap ltAddFact ltAdd_proof nextCtxId
       unless n2 ≥ 0 do
-        -- case : e := a < N ∧ Type(a) = Int ∧ N < 0
+        -- case : N < 0
         let zeroInt ← mkIntLitExpr 0
         let ltHyp ← mkIntLtExpr op2 zeroInt
         let ltHyp_proof ← mkOfDecideEqProofAux ltHyp (← mkIntDecLtExpr op2 zeroInt) true
@@ -586,27 +689,39 @@ def addRelIntFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Uni
         -- add `¬ (0 = a) := Blaster.int_not_zero_eq_of_lt_lt_zero a N h (← mkOfDecideEqProof (N < 0) true)` to hypothesisMap
         updateHypMap neqFact neq_proof nextCtxId
         let ltFact ← mkIntLtExpr op1 zeroInt
-        let lt_proof ← mkApp5Expr (← mkInt_lt_trans) op1 op2 zeroInt h ltHyp_proof
+        let ltzero_proof ← mkApp5Expr (← mkInt_lt_trans) op1 op2 zeroInt h ltHyp_proof
         -- add `a < 0 := Int.lt_trans a N 0 h (← mkOfDecideEqProof (N < 0) true)` to hypothesisMap
-        updateHypMap ltFact lt_proof nextCtxId
-        let nlt_proof ← mkApp3Expr (← mkInt_not_lt_of_lt) op1 zeroInt lt_proof
+        updateHypMap ltFact ltzero_proof nextCtxId
+        let nlt_proof ← mkApp3Expr (← mkInt_not_lt_of_lt) op1 zeroInt ltzero_proof
         let nltFact ← mkAppExpr notOp (← mkIntLtExpr zeroInt op1)
-        -- add `¬ (0 < a) := Blaster.int_not_lt_of_lt a 0 (Int.lt_trans a N 0 h (← mkOfDecideEqProof (N < 0) true))` to hypothesisMap
+        -- add `¬ (0 < a) := Blaster.int_not_lt_of_lt a 0 ...` to hypothesisMap
         updateHypMap nltFact nlt_proof nextCtxId
+        let nltNegOneFact ← mkAppExpr notOp (← mkIntLtExpr (← mkIntLitExpr (-1)) op1)
+        let nltNegOne_proof ← mkApp3Expr (← mkInt_not_sub_one_lt_of_lt) op1 zeroInt ltzero_proof
+        -- add `¬ (-1 < a) := Blaster.int_not_sub_one_lt_of_lt a 0 ...` to hypothesisMap
+        updateHypMap nltNegOneFact nltNegOne_proof nextCtxId
+        let ltOneFact ← mkIntLtExpr op1 (← mkIntLitExpr 1)
+        let ltOne_proof ← mkApp3Expr (← mkInt_lt_add_one_of_not_lt) zeroInt op1 nlt_proof
+        -- add `a < 1 := Blaster.int_lt_add_one_of_not_lt 0 a ...` to hypothesisMap
+        updateHypMap ltOneFact ltOne_proof nextCtxId
 
 /-- Given proposition `e` referenced by hypothesis `h`, perform the following:
      - When `e := a = b ∧ Type(a) = Int`
-            - add `¬ (a < b) := Blaster.int_not_lt_left_of_eq a b h` to hypothesisMap
-            - add `¬ (b < a) := Blaster.int_not_lt_right_of_eq a b h` to hypothesisMap
+         - add `¬ (a < b) := Blaster.int_not_lt_left_of_eq a b h` to hypothesisMap
+         - add `¬ (b < a) := Blaster.int_not_lt_right_of_eq a b h` to hypothesisMap
 
-     - When `e := N = a ∧ Type(a) = Int ∧ N ≠ 0`
-         - add `¬ (0 = a) := Blaster.int_not_zero_eq_of_eq_neq N a h (← mkOfDecideEqProof (¬ (0 = N)) true)` to hypothesisMap
+         - When `e := N = a ∧ Type(a) = Int`
+             - add `a < "N + 1" := Blaster.int_lt_add_one_of_not_lt N a (Blaster.int_not_lt_left_of_eq N a h)` to hypothesisMap
+             - add `"N - 1" < a := Blaster.int_sub_one_lt_of_not_lt a N (Blaster.int_not_lt_right_of_eq N a h)` to hypothesisMap
 
-         - When `N > 0`
-             - add `0 < a := Blaster.int_zero_lt_of_eq_zero_lt N a h (← mkOfDecideEqProof (0 < N) true)` to hypothesisMap
+             - When N ≠ 0:
+                - add `¬ (0 = a) := Blaster.int_not_zero_eq_of_eq_neq N a h (← mkOfDecideEqProof (¬ (0 = N)) true)` to hypothesisMap
 
-         - Otherwise
-             - add `a < 0 := Blaster.int_lt_zero_of_eq_lt_zero N a h (← mkOfDecideEqProof (N < 0) true)` to hypothesisMap
+                - When `N > 0`
+                   - add `0 < a := Blaster.int_zero_lt_of_eq_zero_lt N a h (← mkOfDecideEqProof (0 < N) true)` to hypothesisMap
+
+               - Otherwise
+                   - add `a < 0 := Blaster.int_lt_zero_of_eq_lt_zero N a h (← mkOfDecideEqProof (N < 0) true)` to hypothesisMap
 -/
 def addEqIntFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit := do
   if let some (Expr.const ``Int _, op1, op2) := eq? e then
@@ -621,8 +736,17 @@ def addEqIntFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit
     updateHypMap (← mkAppExpr notOp ltExpr1) neq_proof1 nextCtxId
     updateHypMap (← mkAppExpr notOp ltExpr2) neq_proof2 nextCtxId
     if let some n := isIntValue? op1 then
-     -- case : e := N = a ∧ Type(a) = Int ∧ N ≠ 0`
+     -- case : e := N = a ∧ Type(a) = Int`
+     let ltAddFact ← mkIntLtExpr op2 (← mkIntLitExpr (n + 1))
+     let ltAdd_proof ← mkApp3Expr (← mkInt_lt_add_one_of_not_lt) op1 op2 neq_proof1
+     -- add `a < "N + 1" := Blaster.int_lt_add_one_of_not_lt N a (Blaster.int_not_lt_left_of_eq a b h)` to hypothesisMap
+     updateHypMap ltAddFact ltAdd_proof nextCtxId
+     let ltSubFact ← mkIntLtExpr (← mkIntLitExpr (n - 1)) op2
+     let ltSub_proof ← mkApp3Expr (← mkInt_sub_one_lt_of_not_lt) op2 op1 neq_proof2
+     -- add `"N - 1" < a := Blaster.int_sub_one_lt_of_not_lt a N (Blaster.int_not_lt_right_of_eq a b h)` to hypothesisMap
+     updateHypMap ltSubFact ltSub_proof nextCtxId
      unless n == 0 do
+      -- case : N ≠ 0
       let zeroInt ← mkIntLitExpr 0
       let eqZero ← mkIntEqExpr zeroInt op1
       let neqZero ← mkAppExpr notOp eqZero
@@ -656,6 +780,17 @@ def addEqIntFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit
             - add `¬ (a = b) := Blaster.nat_not_eq_of_lt_left a b h` to hypothesisMap
         - Otherwise
             - add `¬ (b = a) := Blaster.nat_not_eq_of_lt_left_sym a b h` to hypothesisMap
+
+        - When `e := N < a ∧ Type(a) = Nat`
+             - add `¬ (a < "N + 1") := Blaster.nat_not_lt_add_one_of_lt N a h` to hypothesisMap
+             - When N ≠ 0:
+                 - add `"N - 1" < a` := Blaster.nat_sub_one_lt_of_not_lt a N
+                                         (← mkOfDecideEqProof (¬ (0 = N)) true)
+                                         (Blaster.nat_not_lt_of_lt N a h)` to hypothesisMap
+
+        - When `e := a < N ∧ Type(a) = Nat`
+            - add `¬ ("N - 1" < a) := Blaster.nat_not_sub_one_lt_of_lt a N h` to hypothesisMap
+            - add `a < N + 1 := Blaster.nat_lt_add_one_of_not_lt N a (Blaster.nat_not_lt_of_lt a N h)` to hypothesisMap
 -/
 def addRelNatFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit := do
   if let some (Expr.const ``Nat _, _inst, op1, op2) := lt? e then
@@ -686,14 +821,47 @@ def addRelNatFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Uni
       -- add `¬ (b = a) := Blaster.nat_not_eq_of_lt_left_sym a b h` to hypothesisMap
       updateHypMap neqFact neq_proof nextCtxId
 
+    if let some n := isNatValue? op1 then
+      -- case : e := N < a ∧ Type(a) = Nat
+      let ltAddExpr ← mkNatLtExpr op2 (← mkNatLitExpr (n + 1))
+      let nltAddFact ← mkAppExpr notOp ltAddExpr
+      let nltAdd_proof ← mkApp3Expr (← mkNat_not_lt_add_one_of_lt) op1 op2 h
+      -- add `¬ (a < "N + 1") := Blaster.nat_not_lt_add_one_of_lt N a h` to hypothesisMap
+      updateHypMap nltAddFact nltAdd_proof nextCtxId
+      unless n == 0 do
+       -- case : N ≠ 0
+       let eqNatExpr ← mkNatEqExpr zeroNat op1
+       let neqHyp ← mkAppExpr notOp eqNatExpr
+       let neqHyp_proof ← mkOfDecideEqProofAux neqHyp (← mkNatNotDecEqExprAux zeroNat op1 eqNatExpr) true
+       let ltSubFact ← mkNatLtExpr (← mkNatLitExpr (n - 1)) op2
+       let ltSub_proof ← mkApp4Expr (← mkNat_sub_one_lt_of_not_lt) op2 op1 neqHyp_proof nlt_proof
+       -- add `"N - 1" < a` := Blaster.nat_sub_one_lt_of_not_lt a N ...` to hypothesisMap
+       updateHypMap ltSubFact ltSub_proof nextCtxId
+    if let some n := isNatValue? op2 then
+      -- case : e := a < N ∧ Type(a) = Nat
+      let ltSubExpr ← mkNatLtExpr (← mkNatLitExpr (n - 1)) op1
+      let nltSubFact ← mkAppExpr notOp ltSubExpr
+      let nltSub_proof ← mkApp3Expr (← mkNat_not_sub_one_lt_of_lt) op1 op2 h
+      -- add `¬ ("N - 1" < a) := Blaster.nat_not_sub_one_lt_of_lt a N h` to hypothesisMap
+      updateHypMap nltSubFact nltSub_proof nextCtxId
+      let ltAddFact ← mkNatLtExpr op1 (← mkNatLitExpr (n + 1))
+      let ltAdd_proof ← mkApp3Expr (← mkNat_lt_add_one_of_not_lt) op2 op1 nlt_proof
+      -- add `a < N + 1 := Blaster.nat_lt_add_one_of_not_lt N a ...` to hypothesisMap
+      updateHypMap ltAddFact ltAdd_proof nextCtxId
+
 /-- Given proposition `e` referenced by hypothesis `h`, perform the following:
      - When `e := a = b ∧ Type(a) = Nat`
             - add `¬ (a < b) := Blaster.nat_not_lt_left_of_eq a b h` to hypothesisMap
             - add `¬ (b < a) := Blaster.nat_not_lt_right_of_eq a b h` to hypothesisMap
 
-     - When `e := N = a ∧ Type(a) = Nat ∧ N ≠ 0`
-         - add `¬ (0 = a) := Blaster.nat_not_zero_eq_of_eq_neq N a h (← mkOfDecideEqProof (¬ (0 = N)) true)` to hypothesisMap
-         - add `0 < a := Blaster.nat_zero_lt_of_eq_neq N a h (← mkOfDecideEqProof (¬ (0 = N)) true)` to hypothesisMap
+     - When `e := N = a ∧ Type(a) = Nat`
+         - add `a < "N + 1" := Blaster.nat_lt_add_one_of_not_lt N a (Blaster.nat_not_lt_left_of_eq N a h)` to hypothesisMap
+         - When N ≠ 0
+            - add `¬ (0 = a) := Blaster.nat_not_zero_eq_of_eq_neq N a h (← mkOfDecideEqProof (¬ (0 = N)) true)` to hypothesisMap
+            - add `0 < a := Blaster.nat_zero_lt_of_eq_neq N a h (← mkOfDecideEqProof (¬ (0 = N)) true)` to hypothesisMap
+            - add `"N - 1" < a := Blaster.nat_sub_one_lt_of_not_lt a N
+                                    (← mkOfDecideEqProof (¬ (0 = N)) true)
+                                    (Blaster.nat_not_lt_right_of_eq N a h) to hypothesisMap
 -/
 def addEqNatFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit := do
   if let some (Expr.const ``Nat _, op1, op2) := eq? e then
@@ -708,8 +876,13 @@ def addEqNatFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit
     updateHypMap nltFact1 nlt_proof1 nextCtxId
     updateHypMap nltFact2 nlt_proof2 nextCtxId
     if let some n := isNatValue? op1 then
+      -- case : e := N = a ∧ Type(a) = Nat
+      let ltAddFact ← mkNatLtExpr op2 (← mkNatLitExpr (n + 1))
+      let ltAdd_proof ← mkApp3Expr (← mkNat_lt_add_one_of_not_lt) op1 op2 nlt_proof1
+      -- add `a < "N + 1" := Blaster.nat_lt_add_one_of_not_lt N a ...` to hypothesisMap
+      updateHypMap ltAddFact ltAdd_proof nextCtxId
       unless n == 0 do
-        -- case : e := N = a ∧ Type(a) = Nat ∧ N ≠ 0
+        -- case : N ≠ 0
         let zeroNat ← mkNatLitExpr 0
         let eqNatExpr ← mkNatEqExpr zeroNat op1
         let neqHyp ← mkAppExpr notOp eqNatExpr
@@ -722,6 +895,10 @@ def addEqNatFacts (e : Expr) (h : Expr) (nextCtxId : CtxId) : TranslateEnvT Unit
         let lt_proof ← mkApp4Expr (← mkNat_zero_lt_of_eq_neq) op1 op2 h neqHyp_proof
         -- add `0 < a := Blaster.nat_zero_lt_of_eq_neq N a h (← mkOfDecideEqProof (¬ (0 = N)) true)` to hypothesisMap
         updateHypMap ltFact lt_proof nextCtxId
+        let ltSubFact ← mkNatLtExpr (← mkNatLitExpr (n - 1)) op2
+        let ltSub_proof ← mkApp4Expr (← mkNat_sub_one_lt_of_not_lt) op2 op1 neqHyp_proof nlt_proof2
+        -- add add `"N - 1" < a := Blaster.nat_sub_one_lt_of_not_lt a N ...` to hypothesisMap
+        updateHypMap ltSubFact ltSub_proof nextCtxId
 
 /-- Given proposition `e` referenced by hypothesis `h`, perform the following:
      - When `e := sif h : c then e1 else e2`

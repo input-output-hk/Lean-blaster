@@ -142,15 +142,24 @@ def intLtNorm? (op1 : Expr) (op2 : Expr) : TranslateEnvT (Option Expr) := do
  setRestart
  mkAppExpr (← mkPropNotOp) (← mkIntLtExpr e2 op1)
 
-/-- Given `op1` and `op2` corresponding to the operands for `LT.lt`:
-      - return `some b < 0` when `op1 := 0` ∧ op2 := -b ∧ Type(op1) = Int`
-    Otherwise `none`.
+/-- Given `op1` and `op2` corresponding to the operands for `LT.lt`, perform the following:
+      - When `op1 := 0` ∧ op2 := -b ∧ Type(op1) = Int`
+         - return `some b < 0`
+      - When `op1 := -b` ∧ op2 := 0 ∧ Type(op1) = Int`
+         - return `some 0 < b`
+      - Otherwise
+          - return `none`.
 -/
 def intZeroLtNorm? (op1 : Expr) (op2 : Expr) : TranslateEnvT (Option Expr) := do
- let some 0 := isIntValue? op1 | return none
- let some op2' := intNeg? op2 | return none
- setRestart
- mkIntLtExpr op2' op1
+ if let some 0 := isIntValue? op1 then
+   if let some op2' := intNeg? op2 then
+     setRestart
+     return ← mkIntLtExpr op2' op1
+ if let some 0 := isIntValue? op2 then
+   if let some op1' := intNeg? op1 then
+     setRestart
+     return ← mkIntLtExpr op2 op1'
+ return none
 
 /-- Given `op1` and `op2` corresponding to the operands for `LT.lt`:
       - return `some True` when `op1 := 0` and `op2 := x + y` and `geqZeroIntInHyps x` and `gtZeroIntInHyps y`
@@ -248,20 +257,47 @@ def addIntRightLtReduce? (op1 : Expr) (op2 : Expr) : TranslateEnvT (Option Expr)
  mkIntLtExpr (← evalBinIntOp Int.sub n1 n2) e2
 
 /-- Given `op1` and `op2` corresponding to the operands for `LT.lt`,
-    return `true` only when the following conditions are satisfied
+    return `true` only when the following conditions are satisfied:
       - `op1 := N` ∧
-      - ¬ (N - 1 < op2) _ ∈ hypothesisContext.hypothesisMap ∧
-      - Type(op2) ∈ [Nat, Int]
+      - `op2 < N := _ ∈ hypothesisContext.hypothesisMap` ∧
+      - `Type(op2) ∈ [Nat, Int]`
 -/
 def predCstLTInHyp (op1 : Expr) (op2 : Expr) : TranslateEnvT Bool := do
- match isNatValue? op1 with
- | some n =>
-      let pred_n ← evalBinNatOp Nat.sub n 1
-      hypMapContains (← mkAppExpr (← mkPropNotOp) (← mkNatLtExpr pred_n op2))
- | none =>
-    let some n := isIntValue? op1 | return false
-    let pred_n ← evalBinIntOp Int.sub n 1
-    hypMapContains (← mkAppExpr (← mkPropNotOp) (← mkIntLtExpr pred_n op2))
+ if isNatValue op1 then
+    hypMapContains (← mkNatLtExpr op2 op1)
+ else if isIntValue op1 then hypMapContains (← mkIntLtExpr op2 op1)
+ else return false
+
+/-- Given `op1` and `op2` corresponding to the operands for `LT.lt`,
+    perform the following:
+      - When `op1 := N ∧ op2 := Int.neg (Int.ofNat e) ∧ N ≥ 0`
+           - return `some False`
+      - When `op1 := N ∧ op2 := Int.neg e ∧ N < 0`
+           - return `some e < "(Int.neg N)"`
+      - When `op1 := Int.neg (Int.ofNat e) ∧ op2 := N ∧ N > 0`
+           - return `some True`
+      - When `op1 : = Int.neg e ∧ op2 := N ∧ N < 0`
+           - return `some "(Int.neg N)" < e`
+      - Otherwise:
+           - return `none`
+
+-/
+def isIntNegLtReduce? (op1 : Expr) (op2 : Expr) : TranslateEnvT (Option Expr) := do
+  if let some n := isIntValue? op1 then
+    if let some e := intNeg? op2 then
+     if n < 0 then
+        setRestart
+        return ← mkIntLtExpr e (← mkIntLitExpr (Int.neg n))
+     else if isIntOfNat e then return ← mkPropFalse
+
+  if let some n := isIntValue? op2 then
+    if let some e := intNeg? op1 then
+      if n == 0 then return none
+      else if n < 0 then
+        setRestart
+        return ← mkIntLtExpr (← mkIntLitExpr (Int.neg n)) e
+      else if isIntOfNat e then return ← mkPropTrue
+  return none
 
 /-- Given `op1` and `op2` corresponding to the operands for `LT.lt`
       - return `some True` when `op1 := 0` ∧ op2 := x + y ∧ nonZeroNatInHyps x ∨ nonZeroNatInHyps y`
@@ -356,8 +392,13 @@ def natPowLtReduce? (op1 op2 : Expr) : TranslateEnvT (Option Expr) := do
      - e1 < e2 ==> False (if e1 =ₚₜᵣ e2)
      - e < 0 ==> False (if Type(e) = Nat)
      - 0 < -e ==> e < 0 (if Type(e) = Int)
+     - -e < 0 ==> 0 < e (if Type(e) = Int)
      - N1 < N2 ==> N1 "<" N2
-     - N < e ==> False (if ¬ (N - 1 < e) := _ ∈ hypothesisContext.hypothesisMap ∧ Type(e) ∈ [Nat, Int])
+     - N < e ==> False (if e < N := _ ∈ hypothesisContext.hypothesisMap ∧ Type(e) ∈ [Nat, Int])
+     - N < Int.neg (Int.ofNat e) ==> False (if N ≥ 0)
+     - N < Int.neg e ==> e < "(Int.neg N)" (if N < 0)
+     - Int.neg (Int.ofNat e) < N ==> True (if N > 0)
+     - Int.neg e < N ==> "(Int.neg N)" < e (if N < 0)
      - e < 1 ==> 0 = e (if Type(e) = Nat)
      - Int.neg e1 < Int.neg e2 ==> e2 < e1
      - Int.ofNat e1 < Int.ofNat e2 ==> e1 < e2
@@ -417,6 +458,7 @@ def optimizeLT (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
  if let some r ← intZeroLtNorm? op1 op2 then return r
  if let some r ← cstLTProp? op1 op2 then return r
  if ← predCstLTInHyp op1 op2 then return (← mkPropFalse)
+ if let some r ← isIntNegLtReduce? op1 op2 then return r
  if (isOneNat op2) then setRestart; return (← mkNatEqExpr (← mkNatLitExpr 0) op1)
  if let some r ← intCtorLTReduce? op1 op2 then return r
  if let some r ← intRelLeftReduce? op1 op2 then return r

@@ -29,7 +29,7 @@ axiom j7_pos : ∀ (a z : Int), 0 < a → j7 a z = z
 
 #testOptimize [ "ExtPosInt_1" ] (norm-result: 1) ∀ (z w : Int), j7 5 z = w ===> ∀ (z w : Int), z = w
 #testOptimize [ "ExtPosInt_2" ] (norm-result: 1) ∀ (n z w : Int), 5 < n → j7 n z = w ===> ∀ (n z w : Int), 5 < n → z = w
-#testOptimize [ "ExtPosInt_3" ] (norm-result: 1) ∀ (n z w : Int), 5 ≤ n → j7 n z = w ===> ∀ (n z w : Int), ¬ (n < 5) → z = w
+#testOptimize [ "ExtPosInt_3" ] (norm-result: 1) ∀ (n z w : Int), 5 ≤ n → j7 n z = w ===> ∀ (n z w : Int), 4 < n → z = w
 -- premise reduced to `False`: no rewriting
 #testOptimize [ "ExtPosInt_4" ] (norm-result: 1) ∀ (z w : Int), j7 0 z = w ===> ∀ (z w : Int), w = j7 0 z
 #testOptimize [ "ExtPosInt_5" ] (norm-result: 1) ∀ (z w : Int), j7 (-5) z = w ===> ∀ (z w : Int), w = j7 (Int.negSucc 4) z
@@ -49,7 +49,7 @@ axiom j14_neg : ∀ (a z : Int), a < 0 → j14 a z = z
 
 #testOptimize [ "ExtNegInt_1" ] (norm-result: 1) ∀ (z w : Int), j14 (-5) z = w ===> ∀ (z w : Int), z = w
 #testOptimize [ "ExtNegInt_2" ] (norm-result: 1) ∀ (n z w : Int), n < -5 → j14 n z = w ===> ∀ (n z w : Int), n < Int.negSucc 4 → z = w
-#testOptimize [ "ExtNegInt_3" ] (norm-result: 1) ∀ (n z w : Int), n ≤ -5 → j14 n z = w ===> ∀ (n z w : Int), ¬ (Int.negSucc 4 < n) → z = w
+#testOptimize [ "ExtNegInt_3" ] (norm-result: 1) ∀ (n z w : Int), n ≤ -5 → j14 n z = w ===> ∀ (n z w : Int), n < Int.negSucc 3 → z = w
 -- premise reduced to `False`: no rewriting
 #testOptimize [ "ExtNegInt_4" ] (norm-result: 1) ∀ (z w : Int), j14 0 z = w ===> ∀ (z w : Int), w = j14 0 z
 #testOptimize [ "ExtNegInt_5" ] (norm-result: 1) ∀ (z w : Int), j14 5 z = w ===> ∀ (z w : Int), w = j14 5 z
@@ -66,7 +66,7 @@ axiom j8_nz : ∀ (a z : Int), ¬ (a = 0) → j8 a z = z
 #testOptimize [ "ExtNzInt_2" ] (norm-result: 1) ∀ (z w : Int), j8 (-5) z = w ===> ∀ (z w : Int), z = w
 #testOptimize [ "ExtNzInt_3" ] (norm-result: 1) ∀ (n z w : Int), n ≠ 0 → j8 n z = w ===> ∀ (n z w : Int), ¬ (0 = n) → z = w
 #testOptimize [ "ExtNzInt_4" ] (norm-result: 1) ∀ (n z w : Int), 5 < n → j8 n z = w ===> ∀ (n z w : Int), 5 < n → z = w
-#testOptimize [ "ExtNzInt_5" ] (norm-result: 1) ∀ (n z w : Int), n ≤ -5 → j8 n z = w ===> ∀ (n z w : Int), ¬ (Int.negSucc 4 < n) → z = w
+#testOptimize [ "ExtNzInt_5" ] (norm-result: 1) ∀ (n z w : Int), n ≤ -5 → j8 n z = w ===> ∀ (n z w : Int), n < Int.negSucc 3 → z = w
 -- premise reduced to `False`: no rewriting
 #testOptimize [ "ExtNzInt_6" ] (norm-result: 1) ∀ (z w : Int), j8 0 z = w ===> ∀ (z w : Int), w = j8 0 z
 #testOptimize [ "ExtNzInt_7" ] (norm-result: 1) ∀ (n z w : Int), j8 (n * 0) z = w ===> ∀ (z w : Int), w = j8 0 z
@@ -84,7 +84,7 @@ axiom j15_ne : ∀ (a z : Int), a ≠ 0 → j15 a z = z
 #testOptimize [ "ExtNeInt_3" ] (norm-result: 1) ∀ (n z w : Int), n ≠ 0 → j15 n z = w ===> ∀ (n z w : Int), ¬ (0 = n) → z = w
 #testOptimize [ "ExtNeInt_4" ] (norm-result: 1) ∀ (n z w : Int), ¬ (n = 0) → j15 n z = w ===> ∀ (n z w : Int), ¬ (0 = n) → z = w
 #testOptimize [ "ExtNeInt_5" ] (norm-result: 1) ∀ (n z w : Int), 5 < n → j15 n z = w ===> ∀ (n z w : Int), 5 < n → z = w
-#testOptimize [ "ExtNeInt_6" ] (norm-result: 1) ∀ (n z w : Int), n ≤ -5 → j15 n z = w ===> ∀ (n z w : Int), ¬ (Int.negSucc 4 < n) → z = w
+#testOptimize [ "ExtNeInt_6" ] (norm-result: 1) ∀ (n z w : Int), n ≤ -5 → j15 n z = w ===> ∀ (n z w : Int), n < Int.negSucc 3 → z = w
 -- premise reduced to `False`: no rewriting
 #testOptimize [ "ExtNeInt_7" ] (norm-result: 1) ∀ (z w : Int), j15 0 z = w ===> ∀ (z w : Int), w = j15 0 z
 #testOptimize [ "ExtNeInt_8" ] (norm-result: 1) ∀ (n z w : Int), j15 (n * 0) z = w ===> ∀ (z w : Int), w = j15 0 z
@@ -203,7 +203,7 @@ axiom j17_disj_ne : ∀ (a n z : Int), a ≠ 0 ∨ d1 n → j17 a n z = z
 
 /-! `tdiv_eq_ediv_of_gt_zero` (see `ExtensionBasic`) applied with a literal dividend. -/
 #testOptimize [ "ExtTdivEdiv_3" ] (norm-result: 1) ∀ (b c : Int), Int.tdiv 5 b = c ===> ∀ (b c : Int), c = Int.ediv 5 b
-#testOptimize [ "ExtTdivEdiv_4" ] (norm-result: 1) ∀ (a b c : Int), 5 ≤ a → Int.tdiv a b = c ===> ∀ (a b c : Int), ¬ (a < 5) → c = Int.ediv a b
+#testOptimize [ "ExtTdivEdiv_4" ] (norm-result: 1) ∀ (a b c : Int), 5 ≤ a → Int.tdiv a b = c ===> ∀ (a b c : Int), 4 < a → c = Int.ediv a b
 -- premise reduced to `False`: no rewriting
 #testOptimize [ "ExtTdivEdiv_5" ] (norm-result: 1) ∀ (b c : Int), Int.tdiv (-5) b = c ===> ∀ (b c : Int), c = Int.tdiv (Int.negSucc 4) b
 -- `Int.tdiv 0 b` is reduced to `0` natively (the rule is not involved)
