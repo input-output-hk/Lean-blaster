@@ -378,9 +378,11 @@ variable (w : Int)
 --     Blaster.dite' (Int.ofNat 1 = w)
 --     (fun _ => 7)
 --     (fun _ =>
---       Blaster.dite' (w < Int.ofNat 2)
+--       Blaster.dite' (1 < w)
+--         (fun _ => 0)
 --         (fun _ =>
---           Blaster.dite' (w < Int.ofNat 4)
+--           Blaster.dite' (3 < w)
+--             (fun _ => Nat.add 5 (w.toNat.sub 4))
 --             (fun _ =>
 --               Blaster.dite' (Int.negSucc 0 = w)
 --               (fun _ => 4)
@@ -388,15 +390,13 @@ variable (w : Int)
 --                 Blaster.dite' (Int.negSucc 2 = w)
 --                 (fun _ => 36)
 --                 (fun _ =>
---                   Blaster.dite' (Int.negSucc 4 < w)
---                   (fun _ => Nat.mul 8 (w.neg.toNat.sub 2))
+--                   Blaster.dite' (w < Int.negSucc 3)
 --                   (fun _ => Nat.add 4 (((w.neg.toNat.sub 3).add (w.neg.toNat.sub 5)).add (w.neg.toNat.sub 1)))
+--                   (fun _ => Nat.mul 8 (w.neg.toNat.sub 2))
 --                 )
 --               )
 --             )
---             (fun _ => Nat.add 5 (w.toNat.sub 4))
 --          )
---         (fun _ => 0)
 --      )
 -- )
 -- NOTE: normalization via match to ite rule
@@ -408,9 +408,11 @@ variable (w : Int)
       Blaster.dite' (Int.ofNat 1 = w)
       (fun _ => 7)
       (fun _ =>
-        Blaster.dite' (w < Int.ofNat 2)
+        Blaster.dite' (1 < w)
+          (fun _ => 0)
           (fun _ =>
-            Blaster.dite' (w < Int.ofNat 4)
+            Blaster.dite' (3 < w)
+              (fun _ => Nat.add 5 (w.toNat.sub 4))
               (fun _ =>
                 Blaster.dite' (Int.negSucc 0 = w)
                 (fun _ => 4)
@@ -418,15 +420,13 @@ variable (w : Int)
                   Blaster.dite' (Int.negSucc 2 = w)
                   (fun _ => 36)
                   (fun _ =>
-                    Blaster.dite' (Int.negSucc 4 < w)
-                    (fun _ => Nat.mul 8 (w.neg.toNat.sub 2))
+                    Blaster.dite' (w < Int.negSucc 3)
                     (fun _ => Nat.add 4 (((w.neg.toNat.sub 3).add (w.neg.toNat.sub 5)).add (w.neg.toNat.sub 1)))
+                    (fun _ => Nat.mul 8 (w.neg.toNat.sub 2))
                   )
                 )
               )
-              (fun _ => Nat.add 5 (w.toNat.sub 4))
            )
-          (fun _ => 0)
        )
   )
 
@@ -549,25 +549,25 @@ variable (s : String)
 variable (n1 : Nat)
 variable (n2 : Nat)
 -- namedPatternNatTwo (Nat.succ (Nat.succ n1)) (Nat.succ (Nat.succ (Nat.succ (Nat.succ ((Nat.succ n2)))))) ===>
---  Blaster.dite' (n1 < 2)
---  (fun _ => (Nat.add 4 n2).mul ((Nat.add 3 n2).mul (n2.mul (n1.add (Nat.add 2 n1)))))
---  (fun _ => (((n1.add (n1.sub 2)).add (Nat.add 1 n1)).add (Nat.add 2 n1)).add (Nat.add 5 n2))
+-- Blaster.dite' (1 < n1)
+-- (fun _ => (((n1.add (n1.sub 2)).add (Nat.add 1 n1)).add (Nat.add 2 n1)).add (Nat.add 5 n2))
+-- (fun _ => (Nat.add 4 n2).mul ((Nat.add 3 n2).mul (n2.mul (n1.add (Nat.add 2 n1)))))
 -- NOTE: Normalized and simplified via match to ite rule
 #testOptimize [ "MatchReduceUnchanged_15" ] (norm-result: 1)
  namedPatternNatTwo (Nat.succ (Nat.succ n1)) (Nat.succ (Nat.succ (Nat.succ (Nat.succ ((Nat.succ n2)))))) ===>
-   Blaster.dite' (n1 < 2)
-   (fun _ => (Nat.add 4 n2).mul ((Nat.add 3 n2).mul (n2.mul (n1.add (Nat.add 2 n1)))))
+   Blaster.dite' (1 < n1)
    (fun _ => (((n1.add (n1.sub 2)).add (Nat.add 1 n1)).add (Nat.add 2 n1)).add (Nat.add 5 n2))
+   (fun _ => (Nat.add 4 n2).mul ((Nat.add 3 n2).mul (n2.mul (n1.add (Nat.add 2 n1)))))
 
 -- namedPatternNatTwo (n1 + 2) (n2 + 5) ===>
---  Blaster.dite' (n1 < 2)
---  (fun _ => (Nat.add 4 n2).mul ((Nat.add 3 n2).mul (n2.mul (n1.add (Nat.add 2 n1)))))
---  (fun _ => (((n1.add (n1.sub 2)).add (Nat.add 1 n1)).add (Nat.add 2 n1)).add (Nat.add 5 n2))
+-- Blaster.dite' (1 < n1)
+-- (fun _ => (((n1.add (n1.sub 2)).add (Nat.add 1 n1)).add (Nat.add 2 n1)).add (Nat.add 5 n2))
+-- (fun _ => (Nat.add 4 n2).mul ((Nat.add 3 n2).mul (n2.mul (n1.add (Nat.add 2 n1)))))
 #testOptimize [ "MatchReduceUnchanged_16" ] (norm-result: 1)
   namedPatternNatTwo (n1 + 2) (n2 + 5) ===>
-   Blaster.dite' (n1 < 2)
-   (fun _ => (Nat.add 4 n2).mul ((Nat.add 3 n2).mul (n2.mul (n1.add (Nat.add 2 n1)))))
+   Blaster.dite' (1 < n1)
    (fun _ => (((n1.add (n1.sub 2)).add (Nat.add 1 n1)).add (Nat.add 2 n1)).add (Nat.add 5 n2))
+   (fun _ => (Nat.add 4 n2).mul ((Nat.add 3 n2).mul (n2.mul (n1.add (Nat.add 2 n1)))))
 
 def namedPatternIntTwo (x : Int) (y : Int) : Nat :=
  match x, y with
@@ -583,13 +583,13 @@ def namedPatternIntTwo (x : Int) (y : Int) : Nat :=
 --    namedPatternIntTwo
 --     (Int.ofNat (Nat.succ (Nat.succ n1)))
 --     (Int.ofNat (Nat.succ (Nat.succ (Nat.succ (Nat.succ ((Nat.succ n2))))))) ===>
---  Blaster.dite' (n1 < 2) (fun _ => Nat.add 2 n1) (fun _ => (Nat.add 5 n2).add ((Nat.add 2 n1).sub 4))
+--  Blaster.dite' (1 < n1) (fun _ => (Nat.add 5 n2).add ((Nat.add 2 n1).sub 4)) (fun _ => Nat.add 2 n1)
 -- NOTE: Normalized and simplified via match to ite, eq and relational rules
 #testOptimize [ "MatchReduceUnchanged_17" ] (norm-result: 1)
   namedPatternIntTwo
    (Int.ofNat (Nat.succ (Nat.succ n1)))
    (Int.ofNat (Nat.succ (Nat.succ (Nat.succ (Nat.succ ((Nat.succ n2))))))) ===>
-     Blaster.dite' (n1 < 2) (fun _ => Nat.add 2 n1) (fun _ => (Nat.add 5 n2).add ((Nat.add 2 n1).sub 4))
+     Blaster.dite' (1 < n1) (fun _ => (Nat.add 5 n2).add ((Nat.add 2 n1).sub 4)) (fun _ => Nat.add 2 n1)
 
 /-! ## Test cases on Nat/Int literal discriminators.
      - literal patterns, offset patterns (`k + c`, `Int.ofNat (k + c)`, `Int.negSucc (k + c)`),
@@ -737,10 +737,9 @@ def getOrIdx (l : List Nat) (i : Nat) : Nat := if h : i < l.length then l[i] els
 /-! Choice reduction must NOT be applied, but discriminators unify with their pattern. -/
 
 -- intLit (Int.negSucc m) ===>
---   Blaster.dite' (0 = m) (fun _ => 300) fun _ =>
---     Blaster.dite' (4 = m) (fun _ => 304) fun _ =>
---       Blaster.dite' (Int.neg (Int.ofNat (Nat.add 1 m)) < Int.ofNat 1)
---         (fun _ => Nat.mul 2 (Nat.sub (Nat.add 1 m) 2)) fun _ => 0
+-- intLit (Int.negSucc m) ===>
+-- Blaster.dite' (0 = m) (fun _ => 300) fun _ =>
+--   Blaster.dite' (4 = m) (fun _ => 304) fun _ => Nat.mul 2 (Nat.sub (Nat.add 1 m) 2)
 -- NOTE: `Int.negSucc m` is normalized to `Int.neg (Int.ofNat (1 + m))`; each `Int.negSucc` literal
 --       pattern potentially matches and binds `m` in its alternative (300 and 304), `Int.negSucc (k + 1)`
 --       binds `k := (1 + m) - 2`. The `Int.ofNat` literal alternatives are eliminated by the
@@ -749,9 +748,7 @@ def getOrIdx (l : List Nat) (i : Nat) : Nat := if h : i < l.length then l[i] els
 #testOptimize [ "MatchReduceUnchanged_18" ] (norm-result: 1)
   intLit (Int.negSucc m) ===>
   Blaster.dite' (0 = m) (fun _ => 300) fun _ =>
-    Blaster.dite' (4 = m) (fun _ => 304) fun _ =>
-      Blaster.dite' (Int.neg (Int.ofNat (Nat.add 1 m)) < Int.ofNat 1)
-        (fun _ => Nat.mul 2 (Nat.sub (Nat.add 1 m) 2)) fun _ => 0
+    Blaster.dite' (4 = m) (fun _ => 304) fun _ => Nat.mul 2 (Nat.sub (Nat.add 1 m) 2)
 
 -- natLit (m + 2) ===> Blaster.dite' (3 = m) (fun _ => 105) fun _ => m
 -- NOTE: `5` potentially matches `2 + m` (binding `m := 3`), `k + 2` unifies with `k := m`
@@ -759,53 +756,39 @@ def getOrIdx (l : List Nat) (i : Nat) : Nat := if h : i < l.length then l[i] els
   natLit (m + 2) ===> Blaster.dite' (3 = m) (fun _ => 105) fun _ => m
 
 -- natNamed (m + 1) ===>
---   Blaster.dite' (m < 2) (fun _ => Nat.add m (Nat.add 1 m)) fun _ => Nat.mul (Nat.add 1 m) (Nat.sub (Nat.add 1 m) 3)
+--  Blaster.dite' (1 < m) (fun _ => Nat.mul (Nat.add 1 m) (Nat.sub (Nat.add 1 m) 3)) (fun _ => Nat.add m (Nat.add 1 m))
 -- NOTE: named pattern aliases are bound through the equality map: `m@(k + 3)` gives `m := 1 + m`,
 --       `k := (1 + m) - 3` and `m@(k + 1)` gives `m := 1 + m`, `k := m`
 #testOptimize [ "MatchReduceUnchanged_20" ] (norm-result: 1)
   natNamed (m + 1) ===>
-  Blaster.dite' (m < 2) (fun _ => Nat.add m (Nat.add 1 m)) fun _ => Nat.mul (Nat.add 1 m) (Nat.sub (Nat.add 1 m) 3)
+  Blaster.dite' (1 < m) (fun _ => Nat.mul (Nat.add 1 m) (Nat.sub (Nat.add 1 m) 3)) (fun _ => Nat.add m (Nat.add 1 m))
 
 -- intNamed (Int.negSucc m) ===>
---   Blaster.dite' (Int.neg (Int.ofNat (Nat.add 1 m)) < Int.ofNat 3)
---     (fun _ =>
---       Blaster.dite' (Int.neg (Int.ofNat (Nat.add 1 m)) < Int.ofNat 0)
---         (fun _ =>
---           Blaster.dite' (2 = m) (fun _ => 23) fun _ =>
---             Blaster.dite' (Int.negSucc 2 < Int.neg (Int.ofNat (Nat.add 1 m)))
---               (fun _ => Nat.add m (Nat.add 1 m)) fun _ => Nat.mul m (Nat.sub m 2))
---         fun _ => 0)
---     fun _ => 0
--- NOTE: `p@(.negSucc 2)` binds `p := Int.negSucc 2` (23), `.negSucc m@(k + 2)` binds `m := m`,
---       `k := m - 2` and `p@(.negSucc m)` binds `p := Int.neg (Int.ofNat (1 + m))`.
---       The `p@(.ofNat 2)` alternative is eliminated by the `Int.ofNat N = Int.neg (Int.ofNat (N' + e)) ==> False` rule.
+-- Blaster.dite' (2 = m) (fun _ => 23) fun _ =>
+--   Blaster.dite' (1 < m)
+--   (fun _ => Nat.mul m (Nat.sub m 2))
+--   (fun _ => Nat.add m (Nat.add 1 m))
 #testOptimize [ "MatchReduceUnchanged_21" ] (norm-result: 1)
   intNamed (Int.negSucc m) ===>
-  Blaster.dite' (Int.neg (Int.ofNat (Nat.add 1 m)) < Int.ofNat 3)
-    (fun _ =>
-      Blaster.dite' (Int.neg (Int.ofNat (Nat.add 1 m)) < Int.ofNat 0)
-        (fun _ =>
-          Blaster.dite' (2 = m) (fun _ => 23) fun _ =>
-            Blaster.dite' (Int.negSucc 2 < Int.neg (Int.ofNat (Nat.add 1 m)))
-              (fun _ => Nat.add m (Nat.add 1 m)) fun _ => Nat.mul m (Nat.sub m 2))
-        fun _ => 0)
-    fun _ => 0
+   Blaster.dite' (2 = m) (fun _ => 23) fun _ =>
+     Blaster.dite' (1 < m)
+     (fun _ => Nat.mul m (Nat.sub m 2))
+     (fun _ => Nat.add m (Nat.add 1 m))
 
 -- mixedLit 3 w ===>
---   Blaster.dite' (Int.negSucc 0 < w)
---     (fun _ => Blaster.dite' (w < Int.ofNat 3) (fun _ => 0) fun _ => Nat.mul 3 (Nat.sub (Int.toNat w) 3))
---     fun _ => Nat.add 2 (Nat.sub (Int.toNat (Int.neg w)) 1)
--- NOTE: the Nat literal discriminator unifies with `k + 1` (`k := 2`) and `k` (`k := 3`)
+-- Blaster.dite' (w < 0)
+--   (fun _ => Nat.add 2 (Nat.sub (Int.toNat (Int.neg w)) 1))
+--   (fun _ => Blaster.dite' (2 < w) (fun _ => Nat.mul 3 (Nat.sub (Int.toNat w) 3)) (fun _ => 0))
 #testOptimize [ "MatchReduceUnchanged_22" ] (norm-result: 1)
   mixedLit 3 w ===>
-  Blaster.dite' (Int.negSucc 0 < w)
-    (fun _ => Blaster.dite' (w < Int.ofNat 3) (fun _ => 0) fun _ => Nat.mul 3 (Nat.sub (Int.toNat w) 3))
-    fun _ => Nat.add 2 (Nat.sub (Int.toNat (Int.neg w)) 1)
+  Blaster.dite' (w < 0)
+    (fun _ => Nat.add 2 (Nat.sub (Int.toNat (Int.neg w)) 1))
+    (fun _ => Blaster.dite' (2 < w) (fun _ => Nat.mul 3 (Nat.sub (Int.toNat w) 3)) (fun _ => 0))
 
--- mixedLit n (-7) ===> Blaster.dite' (0 = n) (fun _ => 0) fun _ => Nat.add 6 (Nat.sub n 1)
+-- mixedLit n (-7) ===> Blaster.dite' (0 < n) (fun _ => Nat.add 6 (Nat.sub n 1)) (fun _ => 0)
 -- NOTE: `-7 = Int.negSucc 6` unifies with `.negSucc m` (`m := 6`) and refutes `.negSucc 0` and `.ofNat _`
 #testOptimize [ "MatchReduceUnchanged_23" ] (norm-result: 1)
-  mixedLit n (-7) ===> Blaster.dite' (0 = n) (fun _ => 0) fun _ => Nat.add 6 (Nat.sub n 1)
+  mixedLit n (-7) ===> Blaster.dite' (0 < n) (fun _ => Nat.add 6 (Nat.sub n 1)) (fun _ => 0)
 
 -- mixedLit n 10 ===> Blaster.dite' (2 = n) (fun _ => 10) fun _ => Nat.mul 7 n
 -- NOTE: `10` unifies with `.ofNat m` (`m := 10`) and `.ofNat (m + 3)` (`m := 7`)
@@ -1027,10 +1010,10 @@ def namedNested (x : Nat) (y : Option Nat) : Nat :=
 #testOptimize [ "MatchReduceUnchanged_31" ] (norm-result: 1)
   mixedLit 0 (-(Int.ofNat (m + 1))) ===> Blaster.dite' (0 = m) (fun _ => 1) fun _ => 0
 
--- natOff (m + 1) ===> Blaster.dite' (0 = m) (fun _ => 7) fun _ => Nat.sub (Nat.add 1 m) 2
+-- natOff (m + 1) ===> Blaster.dite' (0 < m) (fun _ => Nat.sub (Nat.add 1 m) 2) (fun _ => 7)
 -- NOTE: `k + 2` vs `1 + m` leaves `k + 1` vs `m` (potential match, `k := (1 + m) - 2`), `0` is refuted
 #testOptimize [ "MatchReduceUnchanged_32" ] (norm-result: 1)
-  natOff (m + 1) ===> Blaster.dite' (0 = m) (fun _ => 7) fun _ => Nat.sub (Nat.add 1 m) 2
+  natOff (m + 1) ===> Blaster.dite' (0 < m) (fun _ => Nat.sub (Nat.add 1 m) 2) (fun _ => 7)
 
 
 --   strLitRed (some (String.mk ('c' :: cs))) = 3 ===>

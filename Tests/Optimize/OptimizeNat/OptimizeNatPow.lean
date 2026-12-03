@@ -71,14 +71,14 @@ elab "natPowCst_4" : term => return natPowCst_4
 
 /-! Test cases for simplification rule `0 ^ n ==> 0 (if nonZeroNatInHyps n)`. -/
 
--- ∀ (x y : Nat), x ≠ 0 → 0 ^ x = y ===> ∀ (x y : Nat), ¬ (0 = x) → 0 = y
-#testOptimize [ "NatPowZeroBase_1" ] (norm-result: 1) ∀ (x y : Nat), x ≠ 0 → 0 ^ x = y ===> ∀ (x y : Nat), ¬ 0 = x → 0 = y
+-- ∀ (x y : Nat), x ≠ 0 → 0 ^ x = y ===> ∀ (x y : Nat), 0 < x → 0 = y
+#testOptimize [ "NatPowZeroBase_1" ] (norm-result: 1) ∀ (x y : Nat), x ≠ 0 → 0 ^ x = y ===> ∀ (x y : Nat), 0 < x → 0 = y
 
 -- ∀ (x y : Nat), 0 < x → 0 ^ x = y ===> ∀ (x y : Nat), 0 < x → 0 = y
 #testOptimize [ "NatPowZeroBase_2" ] (norm-result: 1) ∀ (x y : Nat), 0 < x → 0 ^ x = y ===> ∀ (x y : Nat), 0 < x → 0 = y
 
--- ∀ (x y : Nat), 1 ≤ x → 0 ^ x = y ===> ∀ (x y : Nat), ¬ (0 = x) → 0 = y
-#testOptimize [ "NatPowZeroBase_3" ] (norm-result: 1) ∀ (x y : Nat), 1 ≤ x → 0 ^ x = y ===> ∀ (x y : Nat), ¬ 0 = x → 0 = y
+-- ∀ (x y : Nat), 1 ≤ x → 0 ^ x = y ===> ∀ (x y : Nat), 0 < x → 0 = y
+#testOptimize [ "NatPowZeroBase_3" ] (norm-result: 1) ∀ (x y : Nat), 1 ≤ x → 0 ^ x = y ===> ∀ (x y : Nat), 0 < x → 0 = y
 
 -- ∀ (x y : Nat), 0 ^ (x + 1) = y ===> ∀ (y : Nat), 0 = y
 -- `1 + x` is syntactically non-zero: no hypothesis needed
@@ -95,8 +95,8 @@ elab "natPowCst_4" : term => return natPowCst_4
 -- ∀ (x : Nat), 0 ^ (x + 1) = 0 ===> True
 #testOptimize [ "NatPowZeroBase_7" ] ∀ (x : Nat), 0 ^ (x + 1) = 0 ===> True
 
--- ∀ (x y : Nat), x ≠ 0 → 0 ^ x < y ===> ∀ (x y : Nat), ¬ (0 = x) → 0 < y
-#testOptimize [ "NatPowZeroBase_8" ] (norm-result: 1) ∀ (x y : Nat), x ≠ 0 → 0 ^ x < y ===> ∀ (x y : Nat), ¬ 0 = x → 0 < y
+-- ∀ (x y : Nat), x ≠ 0 → 0 ^ x < y ===> ∀ (x y : Nat), 0 < x) → 0 < y
+#testOptimize [ "NatPowZeroBase_8" ] (norm-result: 1) ∀ (x y : Nat), x ≠ 0 → 0 ^ x < y ===> ∀ (x y : Nat), 0 < x → 0 < y
 
 
 /-! Test cases for simplification rule `1 ^ n ==> 1`. -/
@@ -156,10 +156,10 @@ elab "natPowCst_4" : term => return natPowCst_4
 #testOptimize [ "NatPowNoNorm_2" ] (norm-result: 1)
   ∀ (x y : Nat), 0 ^ (2 * x) = y ===> ∀ (x y : Nat), y = Nat.pow 0 (Nat.mul 2 x)
 
--- ∀ (x y : Nat), x ≠ 0 → 0 ^ (x * y) = y ===> ∀ (x y : Nat), ¬ (0 = x) → y = 0 ^ (x * y)
+-- ∀ (x y : Nat), x ≠ 0 → 0 ^ (x * y) = y ===> ∀ (x y : Nat), 0 < x) → y = 0 ^ (x * y)
 -- the hypothesis is on `x`, not on the exponent `x * y`
 #testOptimize [ "NatPowNoNorm_3" ] (norm-result: 1)
-  ∀ (x y : Nat), x ≠ 0 → 0 ^ (x * y) = y ===> ∀ (x y : Nat), ¬ 0 = x → y = Nat.pow 0 (Nat.mul x y)
+  ∀ (x y : Nat), x ≠ 0 → 0 ^ (x * y) = y ===> ∀ (x y : Nat), 0 < x → y = Nat.pow 0 (Nat.mul x y)
 
 -- ∀ (x y : Nat), 0 ^ (0 ^ x) = y ===> ∀ (x y : Nat), y = 0 ^ (0 ^ x)
 -- `0 ^ x` is not syntactically non-zero

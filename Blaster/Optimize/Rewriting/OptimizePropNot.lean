@@ -25,8 +25,14 @@ def notEqSimp? (ne : Expr) : TranslateEnvT (Option (Expr × Expr × Bool)) := do
   | none => return none
 
 /-- Given `ne` the operand for `Not`, apply the following normalization rule:
-    - When `ne := 0 < e` ∧ Type(a) = Nat:
+    - When `ne := 0 < e ∧ Type(a) = Nat`:
        - return `some (0 = e)`
+    - When `ne := e < N ∧ Type(a) = Nat ∧ N ≠ 0`:
+        - return `some "N - 1" < e`
+    - When `ne := e < N ∧ Type(a) = Int`:
+        - return `some "N - 1" < e`
+    - When `ne := N < e ∧ Type(e) ∈ [Int, Nat]:
+         - return `some e < "N + 1"`
     - Otherwise:
        - return `none`
 -/
@@ -34,7 +40,38 @@ def notLTNumNorm? (ne : Expr) (restart := true) : TranslateEnvT (Option Expr) :=
   let some (_t, _i, e1, e2) := lt? ne | return none
   if isZeroNat e1 then
     if restart then setRestart
-    mkNatEqExpr e1 e2
+    return ← mkNatEqExpr e1 e2
+
+  if let some n := isNatValue? e2 then
+    if n != 0 then
+      if restart then setRestart
+      return ← mkNatLtExpr (← mkNatLitExpr (n - 1)) e1
+
+  if let some n := isIntValue? e2 then
+    if restart then setRestart
+    return ← mkIntLtExpr (← mkIntLitExpr (n - 1)) e1
+
+  if let some n := isNatValue? e1 then
+    if restart then setRestart
+    return ← mkNatLtExpr e2 (← mkNatLitExpr (n + 1))
+
+  if let some n := isIntValue? e1 then
+    if restart then setRestart
+    return ← mkIntLtExpr e2 (← mkIntLitExpr (n + 1))
+
+  return none
+
+/-- Given `ne` the operand for `Not`, apply the following normalization rule:
+    - When `ne := 0 = e` ∧ Type(a) = Nat:
+       - return `some (0 < e)`
+    - Otherwise:
+       - return `none`
+-/
+def notEqNumNorm? (ne : Expr) (restart := true) : TranslateEnvT (Option Expr) := do
+  let some (_t, e1, e2) := eq? ne | return none
+  if isZeroNat e1 then
+    if restart then setRestart
+    mkNatLtExpr e1 e2
   else return none
 
 
@@ -45,6 +82,11 @@ def notLTNumNorm? (ne : Expr) (restart := true) : TranslateEnvT (Option Expr) :=
      - ¬ (false = e) ==> true = e
      - ¬ (true = e) ==> false = e
      - ¬ (0 < e) ==> (0 = e) (if Type(e) = Nat)
+     - ¬ (0 = e) ==> (0 < e) (if Type(e) = Nat)
+     - ¬ (e < N) ==> "N - 1" < e (if Type(e) = Nat ∧ N ≠ 0)
+     - ¬ (e < N) ==> "N - 1" < e (if Type(e) = Int)
+     - ¬ (N < e) ==> e < N + 1 (if Type(e) = Nat ∧ N ≠ 0)
+     - ¬ (N < e) ==> e < N + 1 (if Type(e) = Int)
    Assume that f = Expr.const ``Not.
    An error is triggered if args.size ≠ 1 (i.e., only fully applied `Not` expected at this stage)
    TODO: consider additional simplification rules
@@ -57,6 +99,7 @@ def optimizeNot (f : Expr) (args : Array Expr) (restart := true) : TranslateEnvT
  if let some op := propNot? e then return op
  if let some (r, _) ← notEqSimp? e then return r
  if let some r ← notLTNumNorm? e restart then return r
+ if let some r ← notEqNumNorm? e restart then return r
  mkAppExpr f e
 
 
