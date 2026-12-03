@@ -306,6 +306,7 @@ def stackContinuity (stack : List OptimizeStack) (optExpr : Expr) (skipCache := 
   | .MatchAltWaitForExpr params hctx idx matchInst :: xs =>
        -- optExpr corresponds to the optimized match rhs
        -- continuity with optimizing next expression
+       params.forRevM popOpenBinder
        let e ← mkLambdaFVarsExpr params optExpr
        if (← isCstIteMatch optExpr).res then updateCtorMatchPropCache e
        resetChoiceContext hctx params matchInst idx

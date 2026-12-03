@@ -49,7 +49,7 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
               | some reuse =>
                    let x := reuse.fvars[0]!
                    setAndCommitCtx reuse.scope
-                   pushReusedOpenBinder x
+                   pushDeclaredOpenBinder x
                    let body ← instantiateShared1 b x
                    optimizeExprAux (.InitOptimizeExpr body :: .ForallWaitForBody x t (some reuse.scope) true :: i_stack)
 
@@ -264,7 +264,7 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
            | some reuse =>
                let x := reuse.fvars[0]!
                setAndCommitCtx reuse.scope
-               pushReusedOpenBinder x
+               pushDeclaredOpenBinder x
                let body ← instantiateShared1 b x
                return .InitOptimizeExpr body :: .LambdaWaitForBody x (some reuse.scope) true 0 :: stack
            | none =>

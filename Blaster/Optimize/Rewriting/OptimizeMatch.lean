@@ -891,6 +891,7 @@ partial def optimizeMatchAlt
   match ← reuseContext? matchInst currIdx with
   | some reuse =>
        setAndCommitCtx reuse.scope
+       reuse.fvars.forM pushDeclaredOpenBinder
        let body ← betaLambdaShared rhs reuse.fvars
        return .InitOptimizeExpr body :: .MatchAltWaitForExpr reuse.fvars (some reuse.scope) currIdx matchInst :: stack
   | none =>
@@ -898,6 +899,7 @@ partial def optimizeMatchAlt
        let ⟨_, ⟨_, _, _, _, _, _, _, _, _,_, ⟨_, _, _, _, _, nextCtxId, _, _, _⟩, _, _, _⟩, _⟩ ← get
        let updatedMCtx ← addNotEqPatternToContext args mInfo alts 0 currIdx nextCtxId false
        forallTelescope alts[currIdx]! fun xs b => do
+         xs.forM pushDeclaredOpenBinder
          let lhs := b.getAppArgs
          let body ← betaLambdaShared rhs xs
          let updatedEqCtx ← updateEqMap mInfo lhs args nextCtxId false

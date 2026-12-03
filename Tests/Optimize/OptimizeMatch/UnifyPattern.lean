@@ -1912,7 +1912,7 @@ def strLitP (x : Value) (z : String) : Nat :=
 --   | _ => 0
 -- NOTE: `List.cons` pattern vs empty string literal (`List.nil`): the alternative cannot match and no
 --       unification is performed (`j` is left unbound)
-#testOptimize [ "UnifyPattern_92" ] (norm-result: 1)
+#testOptimize [ "UnifyPattern_92", proof ] (norm-result: 1)
   strCons gc gl (.wrap (.str "") m) "" ===>
     match Value.wrap (Value.str "") m with
     | .wrap _ 5 => 100
@@ -1987,7 +1987,7 @@ def strCharRed (x : Value) (z : String) : Nat :=
 --   | _ => 0
 -- NOTE: non reduced match (`.wrap _ 5` vs `m`): `'a'` vs `'b'` cannot match, so no unification is
 --       performed on the second alternative (`xs` and `j` left unbound, as in `UnifyPattern_92`)
-#testOptimize [ "UnifyPattern_97" ] (norm-result: 1)
+#testOptimize [ "UnifyPattern_97", proof ] (norm-result: 1)
   strCharCons gl (.wrap (.str "bc") m) "bc" ===>
     match Value.wrap (Value.str "bc") m with
     | .wrap _ 5 => 102
@@ -2636,5 +2636,22 @@ def fnPay2 (n : Nat) (v : FnIdx n) (q : Nat) : Nat :=
     match 2, FnIdx.c (h m), n with
     | .(2), .c _j, 5 => Nat.add 2 (h m)
     | _, _, _ => 7
+
+/-! ### Context of an alternative reused by a second match on the same discriminator -/
+
+-- n = (match v with | .nat k => h k * 1 | _ => 0) + (match v with | .nat k => 0 + h k | _ => 1) ===>
+--   n = Nat.add (match v with | .nat k => h k | _ => 0) (match v with | .nat k => h k | _ => 1)
+-- NOTE: the alternatives of the second match reuse the context and the pattern variables of the first one
+#testOptimize [ "UnifyPattern_134", proof ] (norm-result: 1)
+  n = (match v with | .nat k => h k * 1 | _ => 0) + (match v with | .nat k => 0 + h k | _ => 1) ===>
+    n = Nat.add (match v with | .nat k => h k | _ => 0) (match v with | .nat k => h k | _ => 1)
+
+-- (match v with | .nat k => n = h k * 1 | _ => True) ∧ (match v with | .nat k => h k = n | _ => False) ===>
+--   (match v with | .nat k => n = h k | _ => False) ∧ (match v with | .nat k => n = h k | _ => True)
+-- NOTE: the step in the alternative of the second match mentions the reused pattern variable `k`,
+--       and the `∧` operands are swapped
+#testOptimize [ "UnifyPattern_135", proof ] (norm-result: 1)
+  (match v with | .nat k => n = h k * 1 | _ => True) ∧ (match v with | .nat k => h k = n | _ => False) ===>
+    (match v with | .nat k => n = h k | _ => False) ∧ (match v with | .nat k => n = h k | _ => True)
 
 end Tests.UnifyPattern

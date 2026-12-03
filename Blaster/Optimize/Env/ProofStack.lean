@@ -99,11 +99,9 @@ def pushEliminatedBinder (x : FVarId) : TranslateEnvT Unit :=
 def pushOpenBinder (x type : Expr) : TranslateEnvT Unit :=
   modifyProofEnv fun p => { p with openBinders := { fvar := x.fvarId!, type } :: p.openBinders }
 
-/-- Record the binder `x` that the optimizer opens again (context reuse), with the type of its
-    declaration in the optimizer local context. The optimizer local context only grows, so the
-    declaration is always found. -/
+/-- Record the binder `x` that the optimizer opens, with its type in the optimizer local context. -/
 @[always_inline, inline]
-def pushReusedOpenBinder (x : Expr) : TranslateEnvT Unit := do
+def pushDeclaredOpenBinder (x : Expr) : TranslateEnvT Unit := do
   if let some d := (← get).optEnv.ctx.ctx.find? x.fvarId! then pushOpenBinder x d.type
 
 /-- Record, next to the entry `lhs := rhs` that `updateEqualityMap` makes in context `ctxId`, its
