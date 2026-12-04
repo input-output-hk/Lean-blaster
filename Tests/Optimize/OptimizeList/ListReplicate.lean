@@ -110,7 +110,7 @@ variable (α : Type) (a : α) (xs : List α) (n m i : Nat) (x : Nat)
 #testOptimize [ "ListReplicateHOF_2", proof ] List.replicate (α := α) n ===> fun (a : α) => List.replicate n a
 
 -- List.replicate (n + 1) ===> fun a => a :: List.replicate n a
-#testOptimize [ "ListReplicateHOF_3" ] List.replicate (α := α) (n + 1) ===>
+#testOptimize [ "ListReplicateHOF_3", proof ] List.replicate (α := α) (n + 1) ===>
   fun (a : α) => a :: List.replicate n a
 
 

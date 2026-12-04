@@ -82,32 +82,32 @@ variable (α : Type) (a b c : α) (xs : List α) (i n : Nat) (x y : Nat)
 -/
 
 -- [a][i]? ===> sif 0 = i then some a else none
-#testOptimize [ "ListGetUnfold_1" ] (norm-result: 1) [a][i]? ===>
+#testOptimize [ "ListGetUnfold_1", proof ] (norm-result: 1) [a][i]? ===>
   Blaster.dite' (0 = i) (fun _ => some a) (fun _ => (none : Option α))
 
 -- [a, b][i]? ===> sif 0 = i then some a else sif 1 = i then some b else none
-#testOptimize [ "ListGetUnfold_2" ] (norm-result: 1) [a, b][i]? ===>
+#testOptimize [ "ListGetUnfold_2", proof ] (norm-result: 1) [a, b][i]? ===>
   Blaster.dite' (0 = i) (fun _ => some a)
     (fun _ => Blaster.dite' (1 = i) (fun _ => some b) (fun _ => (none : Option α)))
 
 -- [a, b, c][i]? ===> sif 0 = i then some a else sif 1 = i then some b else sif 2 = i then some c else none
-#testOptimize [ "ListGetUnfold_3" ] (norm-result: 1) [a, b, c][i]? ===>
+#testOptimize [ "ListGetUnfold_3", proof ] (norm-result: 1) [a, b, c][i]? ===>
   Blaster.dite' (0 = i) (fun _ => some a)
     (fun _ => Blaster.dite' (1 = i) (fun _ => some b)
       (fun _ => Blaster.dite' (2 = i) (fun _ => some c) (fun _ => (none : Option α))))
 
 -- (a :: xs)[i]? ===> sif 0 = i then some a else List.get?Internal xs (i - 1)
-#testOptimize [ "ListGetUnfold_4" ] (norm-result: 1) (a :: xs)[i]? ===>
+#testOptimize [ "ListGetUnfold_4", proof ] (norm-result: 1) (a :: xs)[i]? ===>
   Blaster.dite' (0 = i) (fun _ => some a) (fun _ => List.get?Internal xs (Nat.sub i 1))
 
 -- (a :: b :: xs)[i]? ===> sif 0 = i then some a else sif 1 = i then some b else List.get?Internal xs (i - 2)
-#testOptimize [ "ListGetUnfold_5" ] (norm-result: 1) (a :: b :: xs)[i]? ===>
+#testOptimize [ "ListGetUnfold_5", proof ] (norm-result: 1) (a :: b :: xs)[i]? ===>
   Blaster.dite' (0 = i) (fun _ => some a)
     (fun _ => Blaster.dite' (1 = i) (fun _ => some b) (fun _ => List.get?Internal xs (Nat.sub i 2)))
 
 -- [x + 0][i]? ===> sif 0 = i then some x else none
 -- NOTE: the list elements are optimized before applying the rule
-#testOptimize [ "ListGetUnfold_6" ] (norm-result: 1) [x + 0][i]? ===>
+#testOptimize [ "ListGetUnfold_6", proof ] (norm-result: 1) [x + 0][i]? ===>
   Blaster.dite' (0 = i) (fun _ => some x) (fun _ => (none : Option Nat))
 
 -- [a, b][n + 1]? ===> sif 0 = 1 + n then some a else sif 1 = 1 + n then some b else none
@@ -115,7 +115,7 @@ variable (α : Type) (a b c : α) (xs : List α) (i n : Nat) (x y : Nat)
 -- NOTE: no restart is set when the list ends with `[]`, hence the result is not re-optimized. It could be reduced to
 -- `sif 0 = n then some b else none` (`0 = Nat.add 1 n ===> False` and `1 = Nat.add 1 n ===> 0 = n`) by setting the
 -- restart flag as done when the tail is not a constructor.
-#testOptimize [ "ListGetUnfold_7" ] (norm-result: 1) [a, b][n + 1]? ===>
+#testOptimize [ "ListGetUnfold_7", proof ] (norm-result: 1) [a, b][n + 1]? ===>
   Blaster.dite' (0 = Nat.add 1 n) (fun _ => some a)
     (fun _ => Blaster.dite' (1 = Nat.add 1 n) (fun _ => some b) (fun _ => (none : Option α)))
 
@@ -126,7 +126,7 @@ variable (α : Type) (a b c : α) (xs : List α) (i n : Nat) (x y : Nat)
 
 -- (a :: b :: c :: xs)[i]? ===>
 --   sif 0 = i then some a else sif 1 = i then some b else sif 2 = i then some c else List.get?Internal xs (i - 3)
-#testOptimize [ "ListGetUnfold_9" ] (norm-result: 1) (a :: b :: c :: xs)[i]? ===>
+#testOptimize [ "ListGetUnfold_9", proof ] (norm-result: 1) (a :: b :: c :: xs)[i]? ===>
   Blaster.dite' (0 = i) (fun _ => some a)
     (fun _ => Blaster.dite' (1 = i) (fun _ => some b)
       (fun _ => Blaster.dite' (2 = i) (fun _ => some c) (fun _ => List.get?Internal xs (Nat.sub i 3))))
@@ -137,11 +137,11 @@ variable (α : Type) (a b c : α) (xs : List α) (i n : Nat) (x y : Nat)
 #testOptimize [ "ListGetUnfold_10" ] (a :: b :: xs)[n + 2]? ===> List.get?Internal xs n
 
 -- (a :: b :: xs)[i]? = (if 0 = i then some a else if 1 = i then some b else xs[i - 2]?) ===> True
-#testOptimize [ "ListGetUnfold_11" ]
+#testOptimize [ "ListGetUnfold_11", proof ]
   ((a :: b :: xs)[i]? = (if 0 = i then some a else if 1 = i then some b else xs[i - 2]?)) ===> True
 
 -- ∀ (xs : List Nat) (i : Nat), (x :: xs)[i]? = (if 0 = i then some x else xs[i - 1]?) ===> True
-#testOptimize [ "ListGetUnfold_12" ]
+#testOptimize [ "ListGetUnfold_12", proof ]
   (∀ (xs : List Nat) (i : Nat), (x :: xs)[i]? = (if 0 = i then some x else xs[i - 1]?)) ===> True
 
 -- (a :: b :: xs)[n + 1]? ===> sif 0 = n then some b else List.get?Internal xs ((1 + n) - 2)
@@ -164,12 +164,12 @@ variable (α : Type) (a b c : α) (xs : List α) (i n : Nat) (x y : Nat)
 
 -- (a :: xs)[i - 1]? ===> sif 0 = i - 1 then some a else List.get?Internal xs (i - 2)
 -- NOTE: the shifted index `Nat.sub (Nat.sub i 1) 1` reduces to `Nat.sub i 2`.
-#testOptimize [ "ListGetUnfold_16" ] (norm-result: 1) (a :: xs)[i - 1]? ===>
+#testOptimize [ "ListGetUnfold_16", proof ] (norm-result: 1) (a :: xs)[i - 1]? ===>
   Blaster.dite' (0 = Nat.sub i 1) (fun _ => some a) (fun _ => List.get?Internal xs (Nat.sub i 2))
 
 -- (a :: xs)[2 * n]? ===> sif 0 = 2 * n then some a else List.get?Internal xs (2 * n - 1)
 -- NOTE: no further simplification is applicable on the shifted index `Nat.sub (Nat.mul 2 n) 1`.
-#testOptimize [ "ListGetUnfold_17" ] (norm-result: 1) (a :: xs)[2 * n]? ===>
+#testOptimize [ "ListGetUnfold_17", proof ] (norm-result: 1) (a :: xs)[2 * n]? ===>
   Blaster.dite' (0 = Nat.mul 2 n) (fun _ => some a) (fun _ => List.get?Internal xs (Nat.sub (Nat.mul 2 n) 1))
 
 -- (a :: (xs ++ [b]))[n + 1]? ===> List.get?Internal (List.append xs [b]) n
@@ -207,7 +207,7 @@ variable (α : Type) (a b c : α) (xs : List α) (i n : Nat) (x y : Nat)
 /-! Test cases to validate that `List.get?Internal` as HOF is eta-expanded before applying the rules. -/
 
 -- List.get?Internal [a] ===> fun i => sif 0 = i then some a else none
-#testOptimize [ "ListGetHOF_1" ] (norm-result: 1) List.get?Internal (α := α) [a] ===>
+#testOptimize [ "ListGetHOF_1", proof ] (norm-result: 1) List.get?Internal (α := α) [a] ===>
   fun (i : Nat) => Blaster.dite' (0 = i) (fun _ => some a) (fun _ => (none : Option α))
 
 -- List.get?Internal xs ===> fun i => List.get?Internal xs i
@@ -216,12 +216,12 @@ variable (α : Type) (a b c : α) (xs : List α) (i n : Nat) (x y : Nat)
 
 -- List.get?Internal (a :: xs) ===> fun i => sif 0 = i then some a else List.get?Internal xs (i - 1)
 -- NOTE: the partial application is eta-expanded and the rule applies with the shifted index on the tail.
-#testOptimize [ "ListGetHOF_3" ] (norm-result: 1) List.get?Internal (α := α) (a :: xs) ===>
+#testOptimize [ "ListGetHOF_3", proof ] (norm-result: 1) List.get?Internal (α := α) (a :: xs) ===>
   fun (i : Nat) => Blaster.dite' (0 = i) (fun _ => some a) (fun _ => List.get?Internal xs (Nat.sub i 1))
 
 -- List.get?Internal (a :: b :: xs) ===>
 --   fun i => sif 0 = i then some a else sif 1 = i then some b else List.get?Internal xs (i - 2)
-#testOptimize [ "ListGetHOF_4" ] (norm-result: 1) List.get?Internal (α := α) (a :: b :: xs) ===>
+#testOptimize [ "ListGetHOF_4", proof ] (norm-result: 1) List.get?Internal (α := α) (a :: b :: xs) ===>
   fun (i : Nat) => Blaster.dite' (0 = i) (fun _ => some a)
     (fun _ => Blaster.dite' (1 = i) (fun _ => some b) (fun _ => List.get?Internal xs (Nat.sub i 2)))
 
