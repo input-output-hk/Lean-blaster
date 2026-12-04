@@ -141,7 +141,7 @@ variable (α : Type) (a b c : α) (xs : List α) (n : Nat) (x y : Nat)
 /-! Test cases to ensure that other rules are applied once `List.drop` is reduced. -/
 
 -- List.length (List.drop 1 (a :: b :: xs)) ===> 1 + List.length xs
-#testOptimize [ "ListDropReduce_1" ] (norm-result: 1) List.length (List.drop 1 (a :: b :: xs)) ===>
+#testOptimize [ "ListDropReduce_1", proof ] (norm-result: 1) List.length (List.drop 1 (a :: b :: xs)) ===>
   Nat.add 1 (List.length xs)
 
 -- List.drop 1 [a, b, c] = [b, c] ===> True

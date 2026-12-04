@@ -121,7 +121,7 @@ namespace Tests.ConstFunProp
 --   List.length (if c then x :: xs else [w, x, y]) > 0 ===>
 -- ∀ (c : Prop) (xs : List Int),
 --   0 < Blaster.dite' c (fun _ => Nat.add 1 (List.length xs)) (fun _ => 3)
-#testOptimize [ "IteOverFun_7" ] (norm-result: 1)
+#testOptimize [ "IteOverFun_7", proof ] (norm-result: 1)
   ∀ (c : Prop) (xs : List Int) (w x y : Int), [Decidable c] →
     List.length (if c then x :: xs else [w, x, y]) > 0 ===> True
 
@@ -434,7 +434,7 @@ namespace Tests.ConstFunProp
 
 -- ∀ (c : Bool) (w x y z : Int) (f : c → Int → Int),
 --   List.length (if h : c then [w, (f h x), y] else [y, z]) > 0 ===> True
-#testOptimize [ "DIteOverFun_6" ]
+#testOptimize [ "DIteOverFun_6", proof ]
   ∀ (c : Bool) (w x y z : Int) (f : c → Int → Int),
     List.length (if h : c then [w, (f h x), y] else [y, z]) > 0 ===> True
 
@@ -442,7 +442,7 @@ namespace Tests.ConstFunProp
 --   List.length (if h : c then x :: xs else [w, x, f h y]) > 0 ===>
 -- ∀ (c : Prop) (xs : List Int),
 --   0 < Blaster.dite' c (fun _ => Nat.add 1 (List.length xs)) (fun _ => 3)
-#testOptimize [ "DIteOverFun_7" ] (norm-result: 1)
+#testOptimize [ "DIteOverFun_7", proof ] (norm-result: 1)
   ∀ (c : Prop) (xs : List Int) (w x y : Int) (f : ¬ c → Int → Int), [Decidable c] →
     List.length (if h : c then x :: xs else [w, x, f h y]) > 0 ===> True
 
