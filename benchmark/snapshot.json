@@ -1,8 +1,8 @@
 {
   "run": {
-    "id": "46363936681",
-    "time": "2026-11-30T07:44:02+00:00",
-    "url": "https://github.com/input-output-hk/Lean-blaster/actions/runs/46363936681"
+    "id": "47761104376",
+    "time": "2026-12-07T07:34:52+00:00",
+    "url": "https://github.com/input-output-hk/Lean-blaster/actions/runs/47761104376"
   },
   "schema_version": 1,
   "statements": {
@@ -3333,7 +3333,7 @@
         "mathd_algebra_304": "OK",
         "mathd_algebra_314": "OK",
         "mathd_algebra_392": "FAIL",
-        "mathd_algebra_459": "TIMEOUT",
+        "mathd_algebra_459": "FAIL",
         "mathd_algebra_76": "FAIL",
         "mathd_numbertheory_100": "FAIL",
         "mathd_numbertheory_1124": "FAIL",
@@ -6994,7 +6994,7 @@
     },
     "auto": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "1b07c5c08",
       "tactic": "auto",
       "tool": "auto",
@@ -7003,7 +7003,7 @@
     "blaster": {
       "branch": "main",
       "build_status": "OK",
-      "resolved_commit": "96b8ca836",
+      "resolved_commit": "dbf0194dc",
       "tactic": "blaster",
       "tool": "blaster",
       "toolchain": "leanprover/lean4:v4.24.0"
@@ -7011,7 +7011,7 @@
     "blaster (only-optimize: 1)": {
       "branch": "main",
       "build_status": "OK",
-      "resolved_commit": "96b8ca836",
+      "resolved_commit": "dbf0194dc",
       "tactic": "blaster (only-optimize: 1)",
       "tool": "blaster",
       "toolchain": "leanprover/lean4:v4.24.0"
@@ -7026,7 +7026,7 @@
     },
     "hammer": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "93ab54b69",
       "tactic": "hammer",
       "tool": "hammer",
@@ -7050,7 +7050,7 @@
     },
     "smt +model": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "253c9233a",
       "tactic": "smt +model",
       "tool": "smt",
