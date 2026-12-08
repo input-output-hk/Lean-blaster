@@ -112,6 +112,39 @@ info: ✅ Replay: the instantiated Lean proposition evaluates to false
 #blaster (backend: ffi) (replay: 1) (solve-result: 1)
   [∀ (p : Point), p.x = 0]
 
+inductive Token where
+  | idle
+
+set_option trace.Translate.optExpr true in
+/--
+info: ✅ Expected Falsified
+---
+info: Counterexample:
+---
+info:  - p: ({ x := 7, y := false } : Point)
+---
+info:  - token: (Token.idle : Token)
+---
+info: ✅ Replay: the instantiated Lean proposition evaluates to false
+---
+trace: [Translate.optExpr] optimized expression: ∀ (p : Point), 7 = p.1 → true = p.2
+-/
+#guard_msgs in
+#blaster (backend: ffi) (replay: 1) (solve-result: 1)
+  [∀ (token : Token) (p : Point), p.x = 7 → p.y = true]
+
+/--
+info: ✅ Expected Falsified
+---
+info: Counterexample:
+---
+info:  - token: (Token.idle : Token)
+---
+info: ✅ Replay: the instantiated Lean proposition evaluates to false
+-/
+#guard_msgs (info) in
+#blaster (backend: ffi) (replay: 1) (solve-result: 1) [∀ (token : Token), False]
+
 #eval do
   let ctx ← Blaster.Smt.FFI.mkContext
   let ast ← ctx.mkStringLit "éλ🔍"

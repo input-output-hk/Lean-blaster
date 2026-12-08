@@ -1,0 +1,173 @@
+import Blaster.CEX.Complete
+import Blaster.Optimize.Env
+import Blaster.Smt.FFI.Model
+
+open Lean Meta Blaster.Optimize
+
+namespace Blaster.Smt
+
+private structure NativeAssignment where
+  binding : TopLevelVar
+  ast : FFI.Ast
+  value : CEX.Value
+
+private def readNativeAssignments (sess : FFI.Z3Session) : TranslateEnvT (Array NativeAssignment) := do
+  let mut assignments := #[]
+  for vars in (← get).smtEnv.topLevelVars do
+    for v in vars.reverse do
+      let term ← sess.run (FFI.buildTerm (smtSimpleVarId v.symbol))
+      let ast ← sess.solver.evalAst term
+      assignments := assignments.push ⟨v, ast, ← sess.ctx.readModelValue ast⟩
+  return assignments
+
+private def renderNativeModel (sess : FFI.Z3Session)
+    (assignments : Array NativeAssignment) : TranslateEnvT (List String) := do
+  if assignments.isEmpty then return [← sess.solver.modelStr]
+  let lines ← assignments.mapM fun assignment => do
+    let v := assignment.binding
+    let decoded ← withLocalContext <| CEX.decode? v.type assignment.value
+    if let some value := decoded then
+      let valueStr := toString (← ppExpr value)
+      let typeStr := toString (← ppExpr v.type)
+      return s!"{v.userName}: ({valueStr} : {typeStr})"
+    else
+      return s!"{v.userName}: {← sess.ctx.astToString assignment.ast} [raw Z3 value; typed reconstruction unavailable]"
+  return lines.toList
+
+/-- Render native model entries for analysis paths that lack an original theorem telescope. -/
+def getNativeModel (sess : FFI.Z3Session) : TranslateEnvT (List String) := do
+  if !(← get).optEnv.options.solverOptions.generateCex then return []
+  renderNativeModel sess (← readNativeAssignments sess)
+
+private def substitute (values : FVarIdMap Expr) (e : Expr) : Expr :=
+  e.replace fun
+    | .fvar id => values.get? id
+    | _ => none
+
+private def decideReplay (prop : Expr) : MetaM (Option Bool) :=
+  withoutModifyingState <| observing? do
+    let decision ← whnf (← mkDecide prop)
+    if ← isDefEq decision (mkConst ``Bool.false) then return false
+    unless ← isDefEq decision (mkConst ``Bool.true) do
+      throwError "could not reduce the replay proposition"
+    return true
+
+private def simplifyForReplay (body : Expr) : MetaM Expr := do
+  let simplified ← withoutModifyingState <| observing? do
+    let ctx ← Simp.mkContext (simpTheorems := #[← getSimpTheorems])
+    let (result, _) ← simp body ctx
+    return result.expr
+  return simplified.getD body
+
+private def assessReplay (source : Expr) (model : Array NativeAssignment)
+    (complete replay : Bool) : MetaM (List String × String) :=
+  forallTelescope source fun binders body => do
+    let uncovered := "⚠️ Replay inconclusive: the model does not cover the original Lean binders"
+    let mut hypothesisBinders := #[]
+    let mut hypotheses := #[]
+    let mut inputs := #[]
+    let mut inputNames : Std.HashSet Name := {}
+    for binder in binders do
+      let decl ← binder.fvarId!.getDecl
+      if ← isProp decl.type then
+        hypothesisBinders := hypothesisBinders.push binder
+        hypotheses := hypotheses.push decl.type
+      else
+        if inputNames.contains decl.userName then return ([], uncovered)
+        inputNames := inputNames.insert decl.userName
+        inputs := inputs.push (binder, decl)
+    -- Hash-consing can reuse an alpha-equivalent binder's display name.
+    let shadowsInput (e : Expr) := (e.find? fun
+      | .forallE name .. => inputNames.contains name
+      | _ => false).isSome
+    if shadowsInput body || (← binders.anyM fun b => do pure (shadowsInput (← b.fvarId!.getType))) then
+      return ([], uncovered)
+    let mut modelValues : Std.HashMap Name CEX.Value := {}
+    for assignment in model do
+      let name := assignment.binding.userName
+      if !inputNames.contains name || modelValues.contains name then return ([], uncovered)
+      modelValues := modelValues.insert name assignment.value
+    let retained := inputs.filterMap fun (_, decl) =>
+      if modelValues.contains decl.userName then some decl.userName else none
+    if retained != model.map (·.binding.userName) then return ([], uncovered)
+    let missing :=
+      if complete then
+        inputs.filterMap fun (binder, decl) =>
+          if isTypeUniverse decl.type || modelValues.contains decl.userName then none else some binder
+      else #[]
+    if missing.isEmpty && !replay then return ([], "")
+    let mut known : FVarIdMap Expr := {}
+    for (binder, decl) in inputs do
+      if let some value := modelValues[decl.userName]? then
+        if let some decoded ← CEX.decode? (substitute known decl.type) value then
+          known := known.insert binder.fvarId! decoded
+    let values ← CEX.complete missing hypotheses known
+    let proposition := substitute values (← mkForallFVars hypothesisBinders body)
+    let coversInputs := inputs.all fun (binder, _) => (values.get? binder.fvarId!).isSome
+    let closed := !proposition.hasFVar && !proposition.hasMVar
+    let decision ←
+      if coversInputs && closed then do
+        if let some decision ← decideReplay proposition then pure (some decision)
+        else
+          let prop ← simplifyForReplay proposition
+          if prop.isConstOf ``False then pure (some false)
+          else if prop.isConstOf ``True then pure (some true)
+          else pure none
+      else pure none
+    let verdict :=
+      match decision with
+      | some false => "✅ Replay: the instantiated Lean proposition evaluates to false"
+      | some true => "❌ Replay mismatch: the instantiated Lean proposition evaluates to true"
+      | none =>
+        if !coversInputs then uncovered
+        else if !closed then "⚠️ Replay inconclusive: the instantiated proposition contains free variables"
+        else "⚠️ Replay inconclusive: Lean could not evaluate this proposition"
+    if decision == some true then return ([], verdict)
+    let body ←
+      if decision.isNone && missing.any (fun b => (values.get? b.fvarId!).isSome && body.containsFVar b.fvarId!) then
+        simplifyForReplay body
+      else pure body
+    let mut recovered := #[]
+    for binder in missing do
+      let id := binder.fvarId!
+      if let some value := values.get? id then
+        let independent := !body.containsFVar id &&
+          (← binders.allM fun b => do pure !(← b.fvarId!.getType).containsFVar id)
+        if decision == some false || independent then
+          let decl ← id.getDecl
+          let valueStr ← ppExpr value
+          let typeStr ← ppExpr (substitute values decl.type)
+          recovered := recovered.push s!"{decl.userName}: ({valueStr} : {typeStr})"
+    return (recovered.toList, verdict)
+
+/-- Complete the omitted inputs from the Lean source. The existing model is
+    inspected once and shared by display and replay. No solver query is added. -/
+def finishNativeCounterexample (source : Expr) (complete := true) :
+    TranslateEnvT (Result × Option String) := do
+  let env ← get
+  let opts := env.optEnv.options.solverOptions
+  unless opts.generateCex || opts.replay do return (.Falsified [], none)
+  let session := env.smtEnv.smtSession
+  let model ← match session with
+    | some sess => readNativeAssignments sess
+    | none => pure #[]
+  let lines ← match session with
+    | some sess => if opts.generateCex then renderNativeModel sess model else pure []
+    | none => pure []
+  let assessment : MetaM _ := withoutModifyingState <| observing? <|
+    assessReplay source model complete opts.replay
+  let (recovered, verdict) := (← assessment).getD
+    ([], "⚠️ Replay inconclusive: Lean could not evaluate this proposition")
+  return (.Falsified (if opts.generateCex then lines ++ recovered else []),
+    if opts.replay then some verdict else none)
+
+/-- Replay the current model against the original proposition. -/
+def replayNativeCounterexample (source : Expr) : TranslateEnvT String := do
+  let some sess := (← get).smtEnv.smtSession
+    | return "⚠️ Replay unavailable: select (backend: ffi)"
+  let model ← readNativeAssignments sess
+  let assessment : MetaM _ := withoutModifyingState <| observing? <|
+    assessReplay source model false true
+  return ((← assessment).map Prod.snd).getD "⚠️ Replay inconclusive: Lean could not evaluate this proposition"
+
+end Blaster.Smt

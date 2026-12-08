@@ -3,7 +3,7 @@ import Blaster.Command.Options
 import Blaster.Optimize.Env
 import Blaster.Smt.EmitCommand
 import Blaster.Smt.Result
-import Blaster.Smt.FFI.Model
+import Blaster.Smt.NativeCex
 
 open Lean Meta Blaster.Optimize Blaster.Options
 
@@ -524,72 +524,6 @@ def getModel : TranslateEnvT (List String) := do
     getVarValue (v : TopLevelVar) : TranslateEnvT String := do
       return s!"{v.userName}: {← evalTerm (smtSimpleVarId v.symbol)}"
 
-/-- Native model values are inspected as Z3 ASTs and rebuilt as Lean terms
-    against each variable's original type. A failed reconstruction is visibly
-    marked and retains the Z3 value for diagnosis. -/
-def getNativeModel (sess : Blaster.Smt.FFI.Z3Session) : TranslateEnvT (List String) := do
-  let env ← get
-  if !env.optEnv.options.solverOptions.generateCex then return []
-  if env.smtEnv.topLevelVars.isEmpty then
-    return [← sess.solver.modelStr]
-  let mut cex := #[]
-  for vars in env.smtEnv.topLevelVars do
-    for v in vars.reverse do
-      let term ← sess.run (Blaster.Smt.FFI.buildTerm (smtSimpleVarId v.symbol))
-      let ast ← sess.solver.evalAst term
-      let value ← sess.ctx.readModelValue ast
-      let raw ← sess.ctx.astToString ast
-      let decoded ← withLocalContext <| Blaster.CEX.decode? v.type value
-      let rendered ←
-        match decoded with
-        | some leanValue => do
-            let valueStr := toString (← ppExpr leanValue)
-            let typeStr := toString (← ppExpr v.type)
-            pure s!"({valueStr} : {typeStr})"
-        | none => pure s!"{raw} [raw Z3 value; typed reconstruction unavailable]"
-      cex := cex.push s!"{v.userName}: {rendered}"
-  return cex.toList
-
-/-- Instantiate the original proposition in binder order using values inspected
-    from the native model. Each value is decoded against the binder's Lean type,
-    including dependencies on binders already instantiated. -/
-private partial def instantiateNativeWitnesses (sess : Blaster.Smt.FFI.Z3Session)
-    (prop : Expr) (vars : List TopLevelVar) : TranslateEnvT (Option Expr) := do
-  match vars, prop with
-  | [], .forallE .. => return none
-  | [], _ => return some prop
-  | v :: rest, .forallE name binderType body _ =>
-      if name != v.userName then return none
-      let term ← sess.run (Blaster.Smt.FFI.buildTerm (smtSimpleVarId v.symbol))
-      let ast ← sess.solver.evalAst term
-      let value ← sess.ctx.readModelValue ast
-      let some leanValue ← Blaster.CEX.decode? binderType value | return none
-      instantiateNativeWitnesses sess (body.instantiate1 leanValue) rest
-  | _ :: _, _ => return none
-
-/-- Replay is a Lean-side check of a concrete instance, not a proof of the
-    quantified proposition. An unavailable `Decidable` instance or incomplete
-    model produces an explicit inconclusive diagnostic. -/
-def replayNativeCounterexample (source : Expr) : TranslateEnvT String := do
-  let some sess := (← get).smtEnv.smtSession
-    | return "⚠️ Replay unavailable: select (backend: ffi)"
-  try
-    let mut vars : List TopLevelVar := []
-    for group in (← get).smtEnv.topLevelVars do
-      vars := vars ++ group.reverse
-    let some instantiatedProp ← instantiateNativeWitnesses sess source vars
-      | return "⚠️ Replay inconclusive: the model does not cover the original Lean binders"
-    if instantiatedProp.hasFVar || instantiatedProp.hasMVar then
-      return "⚠️ Replay inconclusive: the instantiated proposition contains free variables"
-    let decision ← whnf (← mkDecide instantiatedProp)
-    if ← isDefEq decision (mkConst ``Bool.false) then
-      return "✅ Replay: the instantiated Lean proposition evaluates to false"
-    if ← isDefEq decision (mkConst ``Bool.true) then
-      return "❌ Replay mismatch: the instantiated Lean proposition evaluates to true"
-    return "⚠️ Replay inconclusive: Lean could not reduce the instantiated proposition"
-  catch _ =>
-    return "⚠️ Replay inconclusive: Lean could not evaluate this proposition"
-
 /-- Retrieve sat result from `h`.
     An error is triggered when an unexpected check-sat result is obtained.
     Function can be called only after a check-sat
@@ -616,7 +550,7 @@ partial def getSatResult (p : IO.Process.Child ⟨.piped, .piped, .piped⟩) : T
     An error is triggered when an unexpected check-sat result is obtained.
     Return `Undetermined` when the Smt process is not defined.
 -/
-def checkSat : TranslateEnvT Result := do
+def checkSat (readNativeModel := true) : TranslateEnvT Result := do
   let env ← get
   match env.smtEnv.smtSession with
   | some sess =>
@@ -629,7 +563,7 @@ def checkSat : TranslateEnvT Result := do
         if ← tk.isSet then throwInterruptException
       match status with
       | 0 => return .Valid
-      | 2 => return .Falsified (← getNativeModel sess)
+      | 2 => return .Falsified (← if readNativeModel then getNativeModel sess else pure [])
       | _ => return .Undetermined
   | none =>
       let some p := env.smtEnv.smtProc | return .Undetermined

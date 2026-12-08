@@ -48,11 +48,11 @@ partial def translateExpr (e : Expr) (topLevel := true) : TranslateEnvT SmtTerm 
      | Expr.sort _ => throwEnvError "translateExpr: unexpected sort type {reprStr e}" -- sort type are handled elsewhere
   visit e topLevel
 
-def Translate.main (e : Expr) (logUndetermined := true) : TranslateEnvT (Result × Expr) := do
+def Translate.main (e : Expr) (logUndetermined := true) (completeCex := false) : TranslateEnvT (Result × Expr) := do
   -- set start local context
   updateLocalContext (← mkLocalContext)
-  let source ← toPropExpr e
-  let e ← addAxioms source (← findLocalAxioms)
+  let (source, e) ← toPropExpr e
+  let e ← addAxioms e (← findLocalAxioms)
   let optExpr ← profileTask "Optimization" $ Optimize.mainAux e (applyHashCons := false)
   trace[Translate.optExpr] "optimized expression: {← ppExpr optExpr}"
   match (toResult optExpr) with
@@ -68,28 +68,42 @@ def Translate.main (e : Expr) (logUndetermined := true) : TranslateEnvT (Result 
         profileTask "Submitting Smt Query" $ assertTerm (notSmt st)
         -- dump smt commands submitted to backend solver when `dumpSmtLib` option is set.
         logSmtQuery
-        let res ← profileTask "Solve" checkSat
-        if !isUndeterminedResult res || logUndetermined then logResult res
-        if (← get).optEnv.options.solverOptions.replay && isFalsifiedResult res then
-          logInfoAt (← getRef) (← replayNativeCounterexample source)
-        discard $ exitSmt
-        return (res, optExpr)
+        let env ← get
+        let replay := env.optEnv.options.solverOptions.replay
+        let useNative := env.smtEnv.smtSession.isSome && (completeCex || replay)
+        try
+          let res ← profileTask "Solve" (checkSat (readNativeModel := !useNative))
+          let (res, verdict) ←
+            if isFalsifiedResult res && useNative then finishNativeCounterexample source completeCex
+            else pure (res, if isFalsifiedResult res && replay then
+              some "⚠️ Replay unavailable: select (backend: ffi)" else none)
+          if !isUndeterminedResult res || logUndetermined then logResult res
+          verdict.forM fun msg => do logInfoAt (← getRef) msg
+          return (res, optExpr)
+        finally
+          discard $ exitSmt
   | res =>
+     let opts := (← get).optEnv.options.solverOptions
+     let (res, verdict) ←
+       if completeCex && isFalsifiedResult res && opts.backend == .ffi then
+         finishNativeCounterexample source
+       else pure (res, none)
      logResult res
+     verdict.forM fun msg => do logInfoAt (← getRef) msg
      return (res, optExpr)
 
   where
     isTheoremExpr (e : Expr) : TranslateEnvT (Option Expr) := do
       let Expr.const n _ := e.getAppFn' | return none
       let ConstantInfo.thmInfo info ← getConstEnvInfo n | return none
-      hashcons info.type
+      return some info.type
 
-    toPropExpr (e : Expr) : TranslateEnvT Expr := do
-      if let some r ← isTheoremExpr e then return r
+    toPropExpr (e : Expr) : TranslateEnvT (Expr × Expr) := do
+      if let some r ← isTheoremExpr e then return (r, ← hashcons r)
       if !(← isTypeCorrect e) || (Expr.hasSorry e) then
          throwEnvError "translate: {← ppExpr e} is not well-formed"
       let e' ← hashcons e
-      if (← isPropEnv e') then return e'
+      if (← isPropEnv e') then return (e, e')
          throwEnvError "translate: {← ppExpr e} is not a proposition !!!"
 
     addAxioms (e : Expr) (axioms : List Expr) : TranslateEnvT Expr := do
@@ -102,7 +116,7 @@ def command (sOpts: BlasterOptions) (stx : Syntax) : TermElabM Unit := do
    withRef stx do
      instantiateMVars (← withSynthesize (postpone := .partial) <| elabTerm stx none) >>= fun e => do
        let env := {(default : TranslateEnv) with optEnv.options.solverOptions := sOpts}
-       discard $ Translate.main e|>.run env
+       discard $ Translate.main e (completeCex := true) |>.run env
 
 initialize
    registerTraceClass `Translate.expr
