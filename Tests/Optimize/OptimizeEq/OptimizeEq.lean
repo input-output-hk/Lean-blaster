@@ -646,4 +646,188 @@ elab "eqStrConstructor_4" : term => return eqStrConstructor_4
 -- (∀ (x : Int), fun y => x > x = fun z => x > x) ===> True
 #testOptimize [ "LambdaEq_3" ] ∀ (x : Int), (fun (y : Int) => x > y) = (fun z => x > z) ===> True
 
+
+/-! Test cases for simplification rule `e1 = e2 ==> False (if isNotRelNumOf e1 e2 ∨ isNotRelNumOf e2 e1)`,
+    i.e., `(N < a) = (a < "N + 1") ==> False` (with Type(a) ∈ [Nat, Int]): the two literal bounds are
+    complementary (`a < "N + 1"` is the normal form of `¬ (N < a)`). On `Nat`, `a < 1` is normalized
+    to `0 = a`, hence the case `N = 0` is `(0 < a) = (0 = a) ==> False`. -/
+
+-- (5 < a) = (a < 6) ===> False (with Type(a) = Nat)
+#testOptimize [ "EqNotRelNum_1" ] ∀ (a : Nat), (5 < a) = (a < 6) ===> False
+
+-- (a < 6) = (5 < a) ===> False (with Type(a) = Nat)
+#testOptimize [ "EqNotRelNum_2" ] ∀ (a : Nat), (a < 6) = (5 < a) ===> False
+
+-- (1 < a) = (a < 2) ===> False (with Type(a) = Nat)
+#testOptimize [ "EqNotRelNum_3" ] ∀ (a : Nat), (1 < a) = (a < 2) ===> False
+
+-- (5 < a + b) = (a + b < 6) ===> False (with Type(a) = Nat)
+#testOptimize [ "EqNotRelNum_4" ] ∀ (a b : Nat), (5 < a + b) = (a + b < 6) ===> False
+
+-- (5 < a) = (a < 6) ===> False (with Type(a) = Int)
+#testOptimize [ "EqNotRelNum_5" ] ∀ (a : Int), (5 < a) = (a < 6) ===> False
+
+-- (a < 6) = (5 < a) ===> False (with Type(a) = Int)
+#testOptimize [ "EqNotRelNum_6" ] ∀ (a : Int), (a < 6) = (5 < a) ===> False
+
+-- (-1 < a) = (a < 0) ===> False (with Type(a) = Int)
+#testOptimize [ "EqNotRelNum_7" ] ∀ (a : Int), (-1 < a) = (a < 0) ===> False
+
+-- (-6 < a) = (a < -5) ===> False (with Type(a) = Int)
+#testOptimize [ "EqNotRelNum_8" ] ∀ (a : Int), (-6 < a) = (a < -5) ===> False
+
+-- (0 < a) = (a < 1) ===> False (with Type(a) = Int)
+#testOptimize [ "EqNotRelNum_9" ] ∀ (a : Int), (0 < a) = (a < 1) ===> False
+
+-- (5 < a) = (a ≤ 5) ===> False (with Type(a) = Nat)
+-- NOTE: `a ≤ 5` is normalized to `a < 6` beforehand
+#testOptimize [ "EqNotRelNum_10" ] ∀ (a : Nat), (5 < a) = (a ≤ 5) ===> False
+
+-- (5 ≤ a) = (a < 5) ===> False (with Type(a) = Nat)
+-- NOTE: `5 ≤ a` is normalized to `4 < a` beforehand
+#testOptimize [ "EqNotRelNum_11" ] ∀ (a : Nat), (5 ≤ a) = (a < 5) ===> False
+
+-- (5 < 2 + a) = (2 + a < 6) ===> False (with Type(a) = Nat)
+-- NOTE: the operands are normalized to `3 < a` and `a < 4` beforehand
+#testOptimize [ "EqNotRelNum_12" ] ∀ (a : Nat), (5 < 2 + a) = (2 + a < 6) ===> False
+
+-- (a ≥ 6) = (a ≤ 5) ===> False (with Type(a) = Int)
+#testOptimize [ "EqNotRelNum_13" ] ∀ (a : Int), (a ≥ 6) = (a ≤ 5) ===> False
+
+-- ((5 < a) = (a < 6)) = False ===> True (with Type(a) = Nat)
+#testOptimize [ "EqNotRelNum_14" ] ∀ (a : Nat), ((5 < a) = (a < 6)) = False ===> True
+
+-- (0 < a) = (a < 1) ===> False (with Type(a) = Nat)
+-- NOTE: `a < 1` is normalized to `0 = a` beforehand
+#testOptimize [ "EqNotRelNum_15" ] ∀ (a : Nat), (0 < a) = (a < 1) ===> False
+
+-- (0 < a) = (0 = a) ===> False (with Type(a) = Nat)
+#testOptimize [ "EqNotRelNum_16" ] ∀ (a : Nat), (0 < a) = (0 = a) ===> False
+
+-- (0 = a) = (0 < a) ===> False (with Type(a) = Nat)
+#testOptimize [ "EqNotRelNum_17" ] ∀ (a : Nat), (0 = a) = (0 < a) ===> False
+
+-- (a ≠ 0) = (a = 0) ===> False (with Type(a) = Nat)
+-- NOTE: `a ≠ 0` is normalized to `0 < a` and `a = 0` to `0 = a` beforehand
+#testOptimize [ "EqNotRelNum_18" ] ∀ (a : Nat), (a ≠ 0) = (a = 0) ===> False
+
+-- (0 < a + b) = (0 = a + b) ===> False (with Type(a) = Nat)
+#testOptimize [ "EqNotRelNum_19" ] ∀ (a b : Nat), (0 < a + b) = (0 = a + b) ===> False
+
+
+/-! Test cases for simplification rule `(a < b) = ¬ (a = b) ==> ¬ (b < a)` (with Type(a) ∈ [Nat, Int]):
+    both sides agree unless `b < a`. The rule triggers a restart so that `¬ (b < a)` is normalized
+    in turn (e.g., when a bound is a literal). -/
+
+-- (a < b) = ¬ (a = b) ===> ¬ (b < a) (with Type(a) = Nat)
+#testOptimize [ "EqRelNum_1" ] ∀ (a b : Nat), (a < b) = ¬ (a = b) ===> ∀ (a b : Nat), ¬ (b < a)
+
+-- (¬ (a = b)) = (a < b) ===> ¬ (b < a) (with Type(a) = Nat)
+#testOptimize [ "EqRelNum_2" ] ∀ (a b : Nat), (¬ (a = b)) = (a < b) ===> ∀ (a b : Nat), ¬ (b < a)
+
+-- (a < b) = ¬ (b = a) ===> ¬ (b < a) (with Type(a) = Int)
+#testOptimize [ "EqRelNum_3" ] ∀ (a b : Int), (a < b) = ¬ (b = a) ===> ∀ (a b : Int), ¬ (b < a)
+
+-- (a < b) = (a ≠ b) ===> ¬ (b < a) (with Type(a) = Int)
+#testOptimize [ "EqRelNum_4" ] ∀ (a b : Int), (a < b) = (a ≠ b) ===> ∀ (a b : Int), ¬ (b < a)
+
+-- ((a < b) = ¬ (a = b)) = ¬ (b < a) ===> True (with Type(a) = Nat)
+#testOptimize [ "EqRelNum_5" ] ∀ (a b : Nat), ((a < b) = ¬ (a = b)) = ¬ (b < a) ===> True
+
+-- ¬ ((a < b) = ¬ (a = b)) ===> b < a (with Type(a) = Nat)
+#testOptimize [ "EqRelNum_6" ] ∀ (a b : Nat), ¬ ((a < b) = ¬ (a = b)) ===> ∀ (a b : Nat), b < a
+
+-- a ≤ b → (a < b) = ¬ (a = b) ===> True (with Type(a) = Nat)
+-- NOTE: `a ≤ b` is normalized to `¬ (b < a)`, which is the normalized conclusion
+#testOptimize [ "EqRelNum_7" ] ∀ (a b : Nat), a ≤ b → (a < b) = ¬ (a = b) ===> True
+
+-- a < b → (a < b) = ¬ (a = b) ===> True (with Type(a) = Nat)
+-- NOTE: `¬ (b < a)` is derived from the hypothesis `a < b`
+#testOptimize [ "EqRelNum_8" ] ∀ (a b : Nat), a < b → (a < b) = ¬ (a = b) ===> True
+
+-- b < a → (a < b) = (a ≠ b) ===> ¬ (b < a) (with Type(a) = Nat)
+-- NOTE: the conclusion is `False` under the hypothesis, and `b < a → False` is normalized to `¬ (b < a)`
+#testOptimize [ "EqRelNum_9" ] ∀ (a b : Nat), b < a → (a < b) = (a ≠ b) ===> ∀ (a b : Nat), ¬ (b < a)
+
+-- (5 < a) = ¬ (5 = a) ===> 4 < a (with Type(a) = Nat)
+-- restart: `¬ (a < 5)` is normalized to `4 < a`
+#testOptimize [ "EqRelNum_10" ] (norm-result: 1) ∀ (a : Nat), (5 < a) = ¬ (5 = a) ===> ∀ (a : Nat), 4 < a
+
+-- (a < 5) = ¬ (a = 5) ===> a < 6 (with Type(a) = Nat)
+-- restart: `¬ (5 < a)` is normalized to `a < 6`
+#testOptimize [ "EqRelNum_11" ] (norm-result: 1) ∀ (a : Nat), (a < 5) = ¬ (a = 5) ===> ∀ (a : Nat), a < 6
+
+-- (0 < a) = (a ≠ 0) ===> -1 < a (with Type(a) = Int)
+-- restart: `¬ (a < 0)` is normalized to `-1 < a`
+#testOptimize [ "EqRelNum_12" ] (norm-result: 1) ∀ (a : Int), (0 < a) = (a ≠ 0) ===> ∀ (a : Int), Int.negSucc 0 < a
+
+-- (a < -3) = ¬ (-3 = a) ===> a < -2 (with Type(a) = Int)
+-- restart: `¬ (-3 < a)` is normalized to `a < -2`
+#testOptimize [ "EqRelNum_13" ] (norm-result: 1) ∀ (a : Int), (a < -3) = ¬ (-3 = a) ===> ∀ (a : Int), a < Int.negSucc 1
+
+-- (a + 1 < b) = ¬ (a + 1 = b) ===> a < b (with Type(a) = Nat)
+-- restart: `¬ (b < 1 + a)` is normalized to `¬ (¬ (a < b))` (see rule `a < 1 + b ==> ¬ (b < a)`) and then to `a < b`
+#testOptimize [ "EqRelNum_14" ] ∀ (a b : Nat), (a + 1 < b) = ¬ (a + 1 = b) ===> ∀ (a b : Nat), a < b
+
+-- (0 < a) = ¬ (0 = a) ===> True (with Type(a) = Nat)
+-- NOTE: `¬ (0 = a)` is normalized to `0 < a` beforehand, hence both operands are equal
+#testOptimize [ "EqRelNum_15" ] ∀ (a : Nat), (0 < a) = ¬ (0 = a) ===> True
+
+
+/-! Test cases to ensure that the following simplification rules are not applied wrongly:
+     - `(N < a) = (a < "N + 1") ==> False` (with Type(a) ∈ [Nat, Int])
+     - `(a < b) = ¬ (a = b) ==> ¬ (b < a)` (with Type(a) ∈ [Nat, Int])
+-/
+
+-- (5 < a) = (a < 7) ===> (a < 7) = (5 < a) (with Type(a) = Nat)
+-- NOTE: reordering applied on commutative operators
+#testOptimize [ "EqNotRelNumUnchanged_1" ] (norm-result: 1)
+  ∀ (a : Nat), (5 < a) = (a < 7) ===> ∀ (a : Nat), (a < 7) = (5 < a)
+
+-- (6 < a) = (a < 5) ===> (a < 5) = (6 < a) (with Type(a) = Nat)
+-- NOTE: the bounds are not complementary (both propositions are false for `a = 5` and `a = 6`)
+#testOptimize [ "EqNotRelNumUnchanged_2" ] (norm-result: 1)
+  ∀ (a : Nat), (6 < a) = (a < 5) ===> ∀ (a : Nat), (a < 5) = (6 < a)
+
+-- (5 < a) = (b < 6) ===> (b < 6) = (5 < a) (with Type(a) = Type(b) = Nat)
+#testOptimize [ "EqNotRelNumUnchanged_3" ] (norm-result: 1)
+  ∀ (a b : Nat), (5 < a) = (b < 6) ===> ∀ (a b : Nat), (b < 6) = (5 < a)
+
+-- (5 < a) = (a < 7) ===> (a < 7) = (5 < a) (with Type(a) = Int)
+#testOptimize [ "EqNotRelNumUnchanged_4" ] (norm-result: 1)
+  ∀ (a : Int), (5 < a) = (a < 7) ===> ∀ (a : Int), (a < Int.ofNat 7) = (Int.ofNat 5 < a)
+
+-- (6 < a) = (a < 5) ===> (a < 5) = (6 < a) (with Type(a) = Int)
+#testOptimize [ "EqNotRelNumUnchanged_5" ] (norm-result: 1)
+  ∀ (a : Int), (6 < a) = (a < 5) ===> ∀ (a : Int), (a < Int.ofNat 5) = (Int.ofNat 6 < a)
+
+-- (a < b) = (b < a + 1) ===> False (with Type(a) = Nat)
+-- NOTE: the rule requires literal bounds; here `b < 1 + a` is normalized to `¬ (a < b)` beforehand
+--       (see rule `a < 1 + b ==> ¬ (b < a)`) and `e = ¬ e ==> False` applies instead
+#testOptimize [ "EqNotRelNumUnchanged_6" ] ∀ (a b : Nat), (a < b) = (b < a + 1) ===> False
+
+-- (0 < a) = (1 = a) ===> (1 = a) = (0 < a) (with Type(a) = Nat)
+-- NOTE: the `N = 0` case requires the equality `0 = a`
+#testOptimize [ "EqNotRelNumUnchanged_7" ] (norm-result: 1)
+  ∀ (a : Nat), (0 < a) = (1 = a) ===> ∀ (a : Nat), (1 = a) = (0 < a)
+
+-- (0 < a) = (0 = a) ===> (0 = a) = (0 < a) (with Type(a) = Int)
+-- NOTE: the `N = 0` case only applies to `Nat` (`0 = a` and `0 < a` are not complementary on `Int`)
+#testOptimize [ "EqNotRelNumUnchanged_12" ] (norm-result: 1)
+  ∀ (a : Int), (0 < a) = (0 = a) ===> ∀ (a : Int), (Int.ofNat 0 = a) = (Int.ofNat 0 < a)
+
+-- (a < b) = ¬ (a = c) ===> (¬ (a = c)) = (a < b) (with Type(a) = Nat)
+-- NOTE: reordering applied on commutative operators
+#testOptimize [ "EqNotRelNumUnchanged_8" ] ∀ (a b c : Nat), (a < b) = ¬ (a = c) ===> ∀ (a b c : Nat), (¬ (a = c)) = (a < b)
+
+-- (a < b) = ¬ (b < a) ===> (¬ (b < a)) = (a < b) (with Type(a) = Nat)
+#testOptimize [ "EqNotRelNumUnchanged_9" ] ∀ (a b : Nat), (a < b) = ¬ (b < a) ===> ∀ (a b : Nat), (¬ (b < a)) = (a < b)
+
+-- (x < y) = ¬ (x = y) ===> (x < y) = ¬ (x = y) (with Type(x) = Type(y) = α)
+#testOptimize [ "EqNotRelNumUnchanged_10" ]
+  ∀ (α : Type) [LT α] (x y : α), (x < y) = ¬ (x = y) ===> ∀ (α : Type) [LT α] (x y : α), (¬ (x = y)) = (x < y)
+
+-- (s < t) = ¬ (s = t) ===> (s < t) = ¬ (s = t) (with Type(s) = Type(t) = String)
+#testOptimize [ "EqNotRelNumUnchanged_11" ] ∀ (s t : String), (s < t) = ¬ (s = t) ===> ∀ (s t : String), (¬ (s = t)) = (s < t)
+
 end Test.OptimizeEq

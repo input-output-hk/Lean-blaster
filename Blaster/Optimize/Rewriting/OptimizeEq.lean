@@ -345,6 +345,30 @@ def natLogEqRel? (op1 op2 : Expr) : TranslateEnvT (Option Expr) := do
   else return none
 
 
+/-- Given `e1` and `e2` the operands for `Eq`, return `some ¬ (b < a)` when
+    the following conditions are satisfied:
+     - e1 := a < b
+     - e2 := ¬ (a = b) ∨ e2 := ¬ (b = a)
+     - Type(a) ∈ [Int, Nat]
+-/
+def isEqRelNum? (e1 e2 : Expr) : TranslateEnvT (Option Expr) := do
+ if let some (lsort, linst, op1, op2) := lt? e1 then
+  match lsort with
+  | Expr.const ``Nat _
+  | Expr.const ``Int _ =>
+       if let some ne := propNot? e2 then
+          if let some (_psort, op1', op2') := eq? ne then
+            if (exprEq op1 op1' && exprEq op2 op2') ||
+               (exprEq op1 op2' && exprEq op2 op1')
+            then
+              setRestart
+              let ltExpr ← mkApp4Expr (← mkLtOp) lsort linst op2 op1
+              return ← mkAppExpr (← mkPropNotOp) ltExpr
+       return none
+  | _ => return none
+ else return none
+
+
 /-- Apply the following simplification/normalization rules on `Eq` :
      - False = e ==> ¬ e
      - True = e ==> e
@@ -362,6 +386,8 @@ def natLogEqRel? (op1 op2 : Expr) : TranslateEnvT (Option Expr) := do
      - Int.ofNat e1 = Int.neg (Int.ofNat e2) ==> 0 = e1 ∧ 0 = e2 (restart)
      - Int.negSucc N = Int.neg (Int.ofNat e) ==> (N "+" 1) = e
      - Int.negSucc N = Int.neg e ==> Int.ofNat (N "+" 1) = e
+     - e1 = e2 ==> False (if isNotRelNumOf e1 e2 ∨ isNotRelNumOf e2 e1)
+     - a < b = ¬ (a = b) | ¬ (a = b) = a < b ===> ¬ (b < a) (if Type(a) ∈ [Int, Nat])
      - 0 = x * y ==> False (if Type(x) ∈ [Nat, Int] ∧ nonZeroInHyps x ∧ nonZeroInHyps y)
      - 0 = x + y ==> False (if Type (x) = Nat ∧ (nonZeroNatInHyps x ∨ nonZeroNatInHyps y))
      - 0 = x + y ==> False (if Type (x) = Int ∧ gtZeroIntInHyps x ∧ gtZeroIntInHyps y)
@@ -399,6 +425,9 @@ def optimizeEq (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
  if let some (e1, e2) ← notNegEqSimp? op1 op2 then return ← mkApp3Expr f eqType e1 e2
  if let some r ← zeroEqNegReduce? op1 op2 eqType then return r
  if let some r ← intCtorEqReduce? op1 op2 then return r
+ if isNotRelNumOf op1 op2 || isNotRelNumOf op2 op1 then return ← mkPropFalse
+ if let some r ← isEqRelNum? op1 op2 then return r
+ if let some r ← isEqRelNum? op2 op1 then return r
  if let some r ← natZeroEqMulReduce? op1 op2 then return r
  if let some r ← intZeroEqMulReduce? op1 op2 then return r
  if let some r ← addNatEqZeroReduce? op1 op2 then return r
@@ -425,7 +454,6 @@ def optimizeEq (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
       - When `op1 := Int.negSucc N` ∧ `op2 := Int.neg y`:
           - return `Int.ofNat (N "+" 1) = y`
       - Otherwise `none`.
-      with nonZeroNat e := nonZeroNatInHyps e ∨ (e := N + e' ∧ N ≠ 0)
    -/
    intCtorEqReduce? (op1 : Expr) (op2 : Expr) : TranslateEnvT (Option Expr) := do
      match op1 with

@@ -868,6 +868,58 @@ def isIntValue? (e : Expr) : Option Int :=
     | none => none
   | _ => none
 
+/-- Return `true` when one of the following conditions is satisfied:
+     - e1 := 0 < a ∧ e2 := 0 = a ∧ Type(a) = Nat
+     - e1 := N < a ∧ e2 := a < N + 1 ∧ Type(a) ∈ [Int, Nat]
+-/
+def isNotRelNumOf (e1 e2 : Expr) : Bool :=
+ if let some (Expr.const n _, _inst, op1, op2) := lt? e1 then
+  match n with
+  | ``Nat =>
+       match isNatValue? op1 with
+       | some 0 =>
+            if let some (_psort, op1', op2') := eq? e2 then
+               if let some 0 := isNatValue? op1' then
+                 exprEq op2 op2'
+               else false
+            else false
+       | some n1 =>
+            if let some (Expr.const ``Nat _, _inst, op1', op2') := lt? e2 then
+              if let some n2 := isNatValue? op2' then
+                exprEq op2 op1' && n1 + 1 == n2
+              else false
+            else false
+       | _ => false
+  | ``Int =>
+       if let some n1 := isIntValue? op1 then
+         if let some (Expr.const ``Int _, _inst, op1', op2') := lt? e2 then
+           if let some n2 := isIntValue? op2' then
+             exprEq op2 op1' && n1 + 1 == n2
+           else false
+         else false
+       else false
+  | _ => false
+ else false
+
+/-- Return `true` when the following conditions are satisfied:
+     - e1 := a < b
+     - e2 := ¬ (a = b) ∨ e2 := ¬ (b = a)
+     - Type(a) ∈ [Int, Nat]
+-/
+def isEqRelNum (e1 e2 : Expr) : Bool :=
+ if let some (Expr.const n _, _inst, op1, op2) := lt? e1 then
+  match n with
+  | ``Nat
+  | ``Int =>
+       if let some ne := propNot? e2 then
+          if let some (_psort, op1', op2') := eq? ne then
+            (exprEq op1 op1' && exprEq op2 op2') ||
+            (exprEq op1 op2' && exprEq op2 op1')
+          else false
+       else false
+  | _ => false
+ else false
+
 def isDependentLambda (e : Expr) : Bool :=
   match e with
   | .lam _ t b _ => t.hasLooseBVars || isDependentLambda b
