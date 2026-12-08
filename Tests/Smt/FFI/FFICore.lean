@@ -325,6 +325,30 @@ open Blaster.Smt in
   IO.println s!"alias-{if r matches Result.Falsified _ then "ok" else "BAD"}"
 
 open Blaster.Smt in
+#eval do
+  let session ← Z3Session.create
+  let f := SmtSymbol.NormalSymbol "f"
+  let extraSort := SmtSymbol.NormalSymbol "ExtraSort"
+  session.runCommand (.declareFun f #[intSort] intSort)
+  let rejected ← try
+    -- Resolving the domain adds an implicit sort before the range fails.
+    session.runCommand (.declareFun f #[.SymbolSort extraSort]
+      (.ParamSort (.ReservedSymbol "Array") #[intSort]))
+    pure false
+  catch _ => pure true
+  unless rejected do throw (IO.userError "Expected an invalid array sort to fail")
+  if (← session.state.get).sorts.contains extraSort then
+    throw (IO.userError "A failed declaration committed its implicit sort")
+  session.runCommand (.declareFun (.NormalSymbol "g") #[.SymbolSort extraSort] intSort)
+  unless (← session.state.get).sorts.contains extraSort do
+    throw (IO.userError "A successful declaration lost its implicit sort")
+  let app := SmtTerm.AppTerm (.SimpleIdent f) #[.NumTerm 0]
+  let equality := SmtTerm.AppTerm (.SimpleIdent (.ReservedSymbol "=")) #[app, app]
+  session.assert (.AppTerm (.SimpleIdent (.ReservedSymbol "not")) #[equality])
+  unless (← session.checkSat #[] false) matches Result.Valid do
+    throw (IO.userError "A failed declaration changed the existing function")
+
+open Blaster.Smt in
 /-- info: assume r1=valid r2=falsified -/
 #guard_msgs in
 #eval do
