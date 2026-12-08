@@ -1,5 +1,6 @@
 import Lean
 import Blaster.Optimize.Rewriting.Utils
+import Blaster.Optimize.Rewriting.MatchPlan
 import Blaster.Optimize.Rewriting.OptimizeNat
 import Blaster.Optimize.Rewriting.OptimizeInt
 
@@ -95,6 +96,18 @@ partial def removeNamedPatternExpr (p : Expr) : TranslateEnvT Expr := do
       | _ => throwEnvError "removeNamedPatternExpr: const expression expected but got {reprStr f}"
  | _ => throwEnvError "removeNamedPatternExpr: unexpected pattern expression: {reprStr p}"
 
+/-- Query the active match context without changing it. Shared by early specialization
+    and late alternative elimination, so both honor the same excluded patterns. -/
+def isExcludedMatchPattern (patterns discrs params : Array Expr) : TranslateEnvT Bool := do
+  let env := (← get).optEnv
+  for i in [:patterns.size] do
+    let pattern ← removeNamedPatternExpr patterns[i]!
+    if !pattern.isFVar then
+      if let some excluded ← ContextMap.findRaw env.matchInContext env.options.active discrs[i]! then
+        let pattern ← mkForallFVarsExpr params pattern (usedOnly := true)
+        if (← excluded.get).contains pattern then return true
+  return false
+
 /-- Assign `fv` to `v` in the local context s.t.,
      - When fv has a lambda free variable declaration (i.e., LocalDecl.cdecl)
          - replace it with a let free variable declaration (i.e., LocalDecl.ldecl with value set to `v`)
@@ -111,20 +124,6 @@ def modifyFVarValue (fv : FVarId) (v : Expr) : TranslateEnvT Unit :=
         LocalDecl.ldecl idx fvarId userName type v false kind
      | LocalDecl.ldecl idx fvarId userName type _v nonDep kind =>
         LocalDecl.ldecl idx fvarId userName type v nonDep kind
-
-/-- Return `some (C, #[xₖ, ..., xₙ])` when p := `C x₁ ... xₙ` such that:
-     - C is a ctor name.
-     - x₁ ... xₖ₋₁ correspond to the polymorphic parameters of the corresponding inductive datatype.
--/
-def isCtorPattern (p : Expr) : TranslateEnvT (Option (Name × Array Expr)) := do
- match p.getAppFn' with
- | Expr.const n _ =>
-     match (← getConstEnvInfo n) with
-     | ConstantInfo.ctorInfo info =>
-         let args := p.getAppArgs
-         return (n, args[info.numParams:args.size].toArray)
-     | _ => return none
- | _ => return none
 
 mutual
 /-- Special let expression case for parameterized constructors when normalizing a `match` to ite, s.t.,
@@ -561,6 +560,66 @@ def matchExprRewriter
       return accExpr
 
 
+/-- Specialize patterns before visiting bodies. This depends on the discriminator values,
+    so it must not read or populate the matcher-name-only `isMatchToIte` cache. -/
+def specializeMatchExpr? (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
+  if isDependentLambda args[mInfo.getFirstDiscrPos - 1]! then return none
+  if mInfo.discrInfos.any (fun d => d.hName?.isSome) then return none
+  let discrs := args[mInfo.getFirstDiscrPos:mInfo.getFirstAltPos].toArray
+  -- Leave entirely symbolic matches to the existing general normalizer.
+  let mut hasStructure := false
+  for discr in discrs do
+    if let some (_, fields) ← isCtorPattern discr then
+      if !fields.isEmpty then hasStructure := true
+  if !hasStructure then return none
+  let planned : Option (Array MatchAlternativePlan) ← matchExprRewriter mInfo args (fun _ common lhs rhs params acc => do
+    for type in common.discrsType do
+      if ← isIndexedInductiveType type then return none
+    if ← isExcludedMatchPattern lhs discrs params then return some (acc.getD #[])
+    match ← planMatchPatterns lhs discrs params with
+    | .unsupported => return none
+    | .impossible => return some (acc.getD #[])
+    | .residual tests bindings =>
+        let rhs ← betaLambdaShared rhs bindings
+        if params.any (containsFVar rhs) then return none
+        return some ((acc.getD #[]).push { tests, rhs : MatchAlternativePlan }))
+  let some alts := planned | return none
+  let matchType ← instantiateMatchType mInfo args
+  emitMatchPlan (getLambdaBody matchType) alts.reverse
+
+/-- Named, numeric and dependent patterns keep the existing matcher path. -/
+private partial def isSimpleConstructorPattern (pattern : Expr) : TranslateEnvT Bool := do
+  if pattern.isBVar || pattern.isFVar then return true
+  let some (ctor, fields) ← isCtorPattern pattern | return false
+  if ctor == ``Nat.zero || ctor == ``Nat.succ || ctor == ``Int.ofNat || ctor == ``Int.negSucc then
+    return false
+  if !(← canDecomposeCtor ctor) then return false
+  fields.allM isSimpleConstructorPattern
+
+/-- A known outer constructor can contain an unknown nested constructor. Expose
+    the generated casesOn tree before optimizing impossible outer alternatives.
+    Definitional unfolding retains field bindings and leaves inner choices symbolic. -/
+private def unfoldNestedConstructorMatch? (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
+  if mInfo.isCasesOn || isDependentLambda args[mInfo.getFirstDiscrPos - 1]! ||
+      mInfo.discrInfos.any (fun d => d.hName?.isSome) then return none
+  let mut hasStructure := false
+  for discr in args[mInfo.getFirstDiscrPos:mInfo.getFirstAltPos] do
+    let some (ctor, fields) ← isCtorPattern discr | return none
+    if !(← canDecomposeCtor ctor) then return none
+    if !fields.isEmpty then hasStructure := true
+  if !hasStructure then return none
+  for alt in (← getMatchAlts args mInfo) do
+    for pattern in alt.getForallBody.getAppArgs do
+      if !(← isSimpleConstructorPattern pattern) then return none
+  let original ← instantiateSharedMVars (← mkAppNExpr mInfo.nameExpr args)
+  -- Smart unfolding requires the entire nested pattern to be known. Expose
+  -- casesOn instead, which the optimizer reduces one constructor at a time.
+  let reduced ← withLocalContext <| withOptions (fun o => smartUnfolding.set o false) <|
+    unfoldDefinition? original (ignoreTransparency := true)
+  let some reduced := reduced | return none
+  if reduced.getAppFn == original.getAppFn then return none
+  return some (← hashcons reduced)
+
 /-- Normalize a `match` expression to `if-then-else` only when each match pattern is either
       - an constructor application that does not contain any free variables (e.g., `Nat.zero`, `some Nat.zero`, `List.const 0 (List.nil)`); or
       - a `Nat`, `Int` or `String` literal; or
@@ -666,6 +725,8 @@ def matchExprRewriter
            := ⊥  otherwise
 -/
 def normMatchExpr? (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
+  if let some result ← specializeMatchExpr? args mInfo then return some result
+  if let some result ← unfoldNestedConstructorMatch? args mInfo then return some result
   match (← get).optEnv.memCache.isMatchToIte.get? mInfo.name with
   | some b => if b then matchExprRewriter mInfo args normMatchExprAux?
                    else return none
