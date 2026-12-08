@@ -51,8 +51,11 @@ def Z3Session.run (sess : Z3Session) (m : BuildM α) : IO α := do
   sess.state.set st'
   return a
 
-def Z3Session.runCommand (sess : Z3Session) (c : SmtCommand) : IO Unit :=
-  sess.run (_root_.Blaster.Smt.FFI.runCommand c)
+def Z3Session.runCommand (sess : Z3Session) (c : SmtCommand) : IO Unit := do
+  -- Keep the saved Lean state during fallible construction. Once it is
+  -- released, modify can reuse the session's declaration table in place.
+  if let some update ← sess.run (prepareCommand c) then
+    sess.state.modify update
 
 def Z3Session.assert (sess : Z3Session) (t : SmtTerm) : IO Unit := do
   let a ← sess.run (buildTerm t)

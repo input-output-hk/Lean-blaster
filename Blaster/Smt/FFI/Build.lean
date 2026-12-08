@@ -557,22 +557,35 @@ def declareParamDatatype (nm : SmtSymbol) (ps : Array SmtSymbol)
   --    whether any field mentions `nm` (self-recursion) — used to classify `nm` as a field wrapper.
   registerParamDatatypeTemplate nm ps.size (declMentionsAny #[nm] decl) decl
 
-/-- Interpret an SmtCommand against the build state (declarations only in this task). -/
-partial def runCommand (c : SmtCommand) : BuildM Unit := do
-  let ctx := (← get).ctx
-  match c with
-  | .declareConst nm t =>
+private def prepareDeclaration? : SmtCommand → Option (BuildM (BuildState → BuildState))
+  | .declareConst nm t => some do
+      let ctx := (← get).ctx
       let s ← buildSort t
       let a ← ctx.mkConst nm.toString s
-      modify fun st => { st with consts := st.consts.insert nm a }
-  | .declareFun nm dom rng =>
+      return fun st => { st with consts := st.consts.insert nm a }
+  | .declareFun nm dom rng => some do
+      let ctx := (← get).ctx
       let ds ← dom.mapM buildSort
       let r ← buildSort rng
       let fd ← ctx.mkFuncDecl nm.toString ds r
-      modify fun st => { st with funcs := st.funcs.insert nm fd }
-  | .declareSort nm _arity =>
-      let s ← ctx.mkUninterpSort nm.toString
-      modify fun st => { st with sorts := st.sorts.insert nm s }
+      return fun st => { st with funcs := st.funcs.insert nm fd }
+  | .declareSort nm _arity => some do
+      let s ← (← get).ctx.mkUninterpSort nm.toString
+      return fun st => { st with sorts := st.sorts.insert nm s }
+  | .defineSort nm args body => some do
+      if !(args.getD #[]).isEmpty then
+        throw (IO.userError s!"defineSort: parametric alias {nm.toString} unsupported")
+      let s ← buildSort body
+      return fun st => { st with sorts := st.sorts.insert nm s }
+  | .defineFun isRec nm params _ body =>
+      if isRec || bodyReferences nm body then none
+      else some (pure fun st =>
+        { st with macros := st.macros.insert nm { params := params.map (·.1), body } })
+  | _ => none
+
+private partial def runComplexCommand (c : SmtCommand) : BuildM Unit := do
+  let ctx := (← get).ctx
+  match c with
   | .declareDataType nm decl => do
       -- Parametric datatype (`@List α`, `@Either α β`): handled via
       -- `Z3_mk_polymorphic_datatype`; instantiated func_decls resolved at use sites.
@@ -781,20 +794,15 @@ partial def runCommand (c : SmtCommand) : BuildM Unit := do
               let some accFd := declsFlat[k]? | throw (IO.userError "declareMutualDataTypes: layout mismatch (accessor)")
               k := k + 1
               modify fun st => { st with funcs := st.funcs.insert sn accFd }
-  | .defineFun isRec nm params rt body =>
-      if isRec || bodyReferences nm body then
-        -- recursive: declare a rec func decl, register it (so the body's self-
-        -- reference resolves via recFuncs), then bind the params as fresh consts
-        -- and add the definition using those consts as the formal arguments.
-        let ds ← params.mapM (fun (_, se) => buildSort se)
-        let r ← buildSort rt
-        let fd ← ctx.mkRecFuncDecl nm.toString ds r
-        modify fun st => { st with recFuncs := st.recFuncs.insert nm fd }
-        let (bodyAst, consts) ← withBound params (buildTerm body)
-        ctx.addRecDef fd consts bodyAst
-      else
-        -- non-recursive: register as an inlinable macro (expanded at apply sites).
-        modify fun st => { st with macros := st.macros.insert nm { params := params.map (·.1), body } }
+  | .defineFun _ nm params rt body =>
+      -- Non-recursive definitions are handled by prepareDeclaration?. Register
+      -- this declaration first so self-references resolve when building its body.
+      let ds ← params.mapM (fun (_, se) => buildSort se)
+      let r ← buildSort rt
+      let fd ← ctx.mkRecFuncDecl nm.toString ds r
+      modify fun st => { st with recFuncs := st.recFuncs.insert nm fd }
+      let (bodyAst, consts) ← withBound params (buildTerm body)
+      ctx.addRecDef fd consts bodyAst
   | .defineFunsRec decls bodies =>
       -- mutual recursion: FIRST declare + register every rec func decl (so cross-
       -- references between the group's bodies resolve via recFuncs), THEN bind
@@ -813,20 +821,21 @@ partial def runCommand (c : SmtCommand) : BuildM Unit := do
           | throw (IO.userError s!"defineFunsRec: missing rec func decl for {decl.name.toString}")
         let (bodyAst, consts) ← withBound decl.params (buildTerm body)
         ctx.addRecDef fd consts bodyAst
-  | .defineSort nm args body =>
-      -- Sort alias. Only nullary aliases are supported (parametric aliases would
-      -- need to substitute the params into `body` at each use site). Register the
-      -- resolved sort under `nm` so `buildSort (.SymbolSort nm)` finds it. Note
-      -- `Nat`/`Prop` are `ReservedSymbol`s that `buildSort` special-cases before
-      -- consulting `sorts`, so their aliases (from defineNat/PropSort) are harmless
-      -- no-ops; a `NormalSymbol` alias is what actually exercises this path.
-      match args with
-      | none => let s ← buildSort body; modify fun st => { st with sorts := st.sorts.insert nm s }
-      | some ps =>
-          if ps.isEmpty then
-            let s ← buildSort body; modify fun st => { st with sorts := st.sorts.insert nm s }
-          else
-            throw (IO.userError s!"defineSort: parametric alias {nm.toString} unsupported")
   | _ => throw (IO.userError s!"runCommand: unhandled command (later tasks)")
+
+/-- Build a declaration, deferring its final table insertion when it can be
+    applied after all fallible work. Recursive definitions and datatype groups
+    build and register their declarations together in the current state. -/
+def prepareCommand (c : SmtCommand) : BuildM (Option (BuildState → BuildState)) := do
+  match prepareDeclaration? c with
+  | some prepare => return some (← prepare)
+  | none =>
+      runComplexCommand c
+      return none
+
+/-- Interpret a declaration against the current build state. -/
+def runCommand (c : SmtCommand) : BuildM Unit := do
+  if let some update ← prepareCommand c then
+    modify update
 
 end Blaster.Smt.FFI
