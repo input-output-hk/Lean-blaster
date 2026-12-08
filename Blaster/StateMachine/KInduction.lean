@@ -143,7 +143,7 @@ partial def kIndStrategy (sm : Expr) : TranslateEnvT Unit := do
      if isValidResult res then
        let res ←
          profileTask s!"Checking Step Case at Depth {currDepth}"
-         (checkSatAssuming #[(notSmt iflag), dflag])
+         (checkSatAssuming #[(notSmt iflag), dflag] (readModel := currDepth > 0))
          (verboseLevel := 2)
        if isFalsifiedResult res then
          if currDepth > 0 then logCtiAtDepth res -- dumping cti only after depth 0

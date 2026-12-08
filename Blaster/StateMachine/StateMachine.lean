@@ -220,7 +220,7 @@ def assertAssumptions (smInst : Expr) (iVar : Expr) (state : Expr) : StateMachin
 
    checkContradiction (initFlag : Option SmtTerm) : TranslateEnvT Result := do
      match initFlag with
-     | none => checkSat
-     | some iflag => checkSatAssuming #[iflag]
+     | none => checkSat (readModel := false)
+     | some iflag => checkSatAssuming #[iflag] (readModel := false)
 
 end Blaster.StateMachine
