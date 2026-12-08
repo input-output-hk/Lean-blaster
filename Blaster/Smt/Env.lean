@@ -594,7 +594,8 @@ def replayNativeCounterexample (source : Expr) : TranslateEnvT String := do
     An error is triggered when an unexpected check-sat result is obtained.
     Function can be called only after a check-sat
 -/
-partial def getSatResult (p : IO.Process.Child ⟨.piped, .piped, .piped⟩) : TranslateEnvT Result := do
+partial def getSatResult (p : IO.Process.Child ⟨.piped, .piped, .piped⟩)
+    (readModel := true) : TranslateEnvT Result := do
   let res ← IO.asTask p.stdout.getLine -- only one line expected for checkSat result
   waitForResult res
 
@@ -603,7 +604,7 @@ partial def getSatResult (p : IO.Process.Child ⟨.piped, .piped, .piped⟩) : T
      checkCancelTk?
      if ← IO.hasFinished res then
        match normalizeLine (← IO.ofExcept res.get) with
-       | "sat\n"     => return (.Falsified (← getModel))
+       | "sat\n"     => return .Falsified (← if readModel then getModel else pure [])
        | "unsat\n"   => return .Valid
        | "unknown\n" => return .Undetermined -- unknown is also return when timeout is set to stdin
        | err => throwEnvError s!"checkSat: Unexpected check-sat result: {err}"
@@ -613,10 +614,11 @@ partial def getSatResult (p : IO.Process.Child ⟨.piped, .piped, .piped⟩) : T
        waitForResult res
 
 /-- Check satisfiability of current Smt query and return the result.
+    Set `readModel` to false for checks that only need the verdict.
     An error is triggered when an unexpected check-sat result is obtained.
     Return `Undetermined` when the Smt process is not defined.
 -/
-def checkSat : TranslateEnvT Result := do
+def checkSat (readModel := true) : TranslateEnvT Result := do
   let env ← get
   match env.smtEnv.smtSession with
   | some sess =>
@@ -629,19 +631,20 @@ def checkSat : TranslateEnvT Result := do
         if ← tk.isSet then throwInterruptException
       match status with
       | 0 => return .Valid
-      | 2 => return .Falsified (← getNativeModel sess)
+      | 2 => return .Falsified (← if readModel then getNativeModel sess else pure [])
       | _ => return .Undetermined
   | none =>
       let some p := env.smtEnv.smtProc | return .Undetermined
       submitCommand (.checkSat)
-      getSatResult p
+      getSatResult p readModel
 
 /-- Check satisfiability of current Smt query by assuming the provided terms
     and return the result.
+    Set `readModel` to false for checks that only need the verdict.
     An error is triggered when an unexpected check-sat result is obtained.
     Return `Undetermined` when the Smt process is not defined.
 -/
-def checkSatAssuming (args : Array SmtTerm) : TranslateEnvT Result := do
+def checkSatAssuming (args : Array SmtTerm) (readModel := true) : TranslateEnvT Result := do
   let env ← get
   match env.smtEnv.smtSession with
   | some sess =>
@@ -654,12 +657,12 @@ def checkSatAssuming (args : Array SmtTerm) : TranslateEnvT Result := do
         if ← tk.isSet then throwInterruptException
       match status with
       | 0 => return .Valid
-      | 2 => return .Falsified (← getNativeModel sess)
+      | 2 => return .Falsified (← if readModel then getNativeModel sess else pure [])
       | _ => return .Undetermined
   | none =>
       let some p := env.smtEnv.smtProc | return .Undetermined
       submitCommand (.checkSatAssuming args)
-      getSatResult p
+      getSatResult p readModel
 
 
 /-- Try to retrieve the proof artifact when a `unsat` result is obtained and dump result to stdout.
