@@ -272,9 +272,9 @@ partial def buildApp (nm : SmtQualifiedIdent) (args : Array SmtTerm) : BuildM As
     let some a0 := argAsts[0]? | throw (IO.userError s!"buildApp: recognizer {sym.toString} expects 1 argument")
     let fd ← ctx.dtRecognizer (← ctx.astSort a0) (UInt32.ofNat ci)
     return (← ctx.mkApp fd argAsts)
-  if let some a ← buildBuiltin? sym args then return a
-  if let some m := (← get).macros.get? sym then return (← inlineMacro m args)
   let argAsts ← args.mapM buildTerm
+  if let some a ← buildBuiltin? sym argAsts then return a
+  if let some m := (← get).macros.get? sym then return (← inlineMacro m argAsts)
   if let some fd := (← get).recFuncs.get? sym then return (← (← get).ctx.mkApp fd argAsts)
   if let some fd := (← get).funcs.get? sym then return (← (← get).ctx.mkApp fd argAsts)
   throw (IO.userError s!"buildApp: unbound function {sym.toString}")
@@ -284,9 +284,8 @@ partial def buildApp (nm : SmtQualifiedIdent) (args : Array SmtTerm) : BuildM As
     wrappers like `@Int.ediv`, user functions, unsupported ops), which then falls
     through to `buildApp`'s macro/func path. Arity is validated via the argument
     list pattern (there is no `Inhabited Ast`, so `!`-indexing is unavailable). -/
-partial def buildBuiltin? (sym : SmtSymbol) (args : Array SmtTerm) : BuildM (Option Ast) := do
+partial def buildBuiltin? (sym : SmtSymbol) (bs : Array Ast) : BuildM (Option Ast) := do
   let ctx := (← get).ctx
-  let bs ← args.mapM buildTerm
   match sym, bs.toList with
   -- boolean / core
   | .ReservedSymbol "and", _         => return some (← ctx.mkAnd bs)
@@ -346,14 +345,12 @@ partial def buildBuiltin? (sym : SmtSymbol) (args : Array SmtTerm) : BuildM (Opt
   | .ReservedSymbol "bvnot", [a]    => return some (← ctx.mkBvNot a)
   | _, _ => return none
 
-/-- Inline a non-recursive define-fun macro at an application site. Arg values are
-    built in the CALLER's scope (macro args do not see the macro's own params),
-    then params are bound as `locals` (like `let`) so `buildIdent` resolves them,
-    the body is built, and the pushed locals are popped. -/
-partial def inlineMacro (m : MacroDef) (args : Array SmtTerm) : BuildM Ast := do
-  if m.params.size != args.size then
-    throw (IO.userError s!"inlineMacro: arity mismatch {m.params.size} ≠ {args.size}")
-  let vals ← args.mapM buildTerm
+/-- Inline a non-recursive define-fun macro using argument ASTs built in the
+    caller's scope. Bind the parameters in `locals` while translating the body,
+    then pop those bindings. -/
+partial def inlineMacro (m : MacroDef) (vals : Array Ast) : BuildM Ast := do
+  if m.params.size != vals.size then
+    throw (IO.userError s!"inlineMacro: arity mismatch {m.params.size} ≠ {vals.size}")
   (Array.zip m.params vals).forM fun (p, v) =>
     modify fun st => { st with locals := st.locals.push (p, v) }
   let r ← buildTerm m.body
