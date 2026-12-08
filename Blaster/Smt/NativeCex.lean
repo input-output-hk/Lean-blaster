@@ -1,4 +1,3 @@
-import Blaster.CEX.Complete
 import Blaster.Optimize.Env
 import Blaster.Smt.FFI.Model
 
@@ -44,6 +43,23 @@ private def substitute (values : FVarIdMap Expr) (e : Expr) : Expr :=
     | .fvar id => values.get? id
     | _ => none
 
+private def defaultValue? (type : Expr) : MetaM (Option Expr) := do
+  if type.hasFVar || type.hasMVar || type.hasLooseBVars then return none
+  let value ← withoutModifyingState <| observing? do
+    let type ← whnf type
+    if type.isProp then return some (mkConst ``False)
+    if let .some inst ← trySynthInstance (← mkAppM ``Inhabited #[type]) then
+      let value ← instantiateMVars (← mkAppOptM ``Inhabited.default #[some type, some inst])
+      if !value.hasFVar && !value.hasMVar then return some (← whnf value)
+    let .const name _ := type.getAppFn | return none
+    let some (.inductInfo info) := (← getEnv).find? name | return none
+    for ctor in info.ctors do
+      if (← getConstInfoCtor ctor).numFields == 0 then
+        if let some value ← CEX.decode? type (.app ctor.toString #[]) then
+          return some value
+    return none
+  return value.join
+
 private def decideReplay (prop : Expr) : MetaM (Option Bool) :=
   withoutModifyingState <| observing? do
     let decision ← whnf (← mkDecide prop)
@@ -64,14 +80,12 @@ private def assessReplay (source : Expr) (model : Array NativeAssignment)
   forallTelescope source fun binders body => do
     let uncovered := "⚠️ Replay inconclusive: the model does not cover the original Lean binders"
     let mut hypothesisBinders := #[]
-    let mut hypotheses := #[]
     let mut inputs := #[]
     let mut inputNames : Std.HashSet Name := {}
     for binder in binders do
       let decl ← binder.fvarId!.getDecl
       if ← isProp decl.type then
         hypothesisBinders := hypothesisBinders.push binder
-        hypotheses := hypotheses.push decl.type
       else
         if inputNames.contains decl.userName then return ([], uncovered)
         inputNames := inputNames.insert decl.userName
@@ -96,12 +110,14 @@ private def assessReplay (source : Expr) (model : Array NativeAssignment)
           if isTypeUniverse decl.type || modelValues.contains decl.userName then none else some binder
       else #[]
     if missing.isEmpty && !replay then return ([], "")
-    let mut known : FVarIdMap Expr := {}
+    let mut values : FVarIdMap Expr := {}
     for (binder, decl) in inputs do
-      if let some value := modelValues[decl.userName]? then
-        if let some decoded ← CEX.decode? (substitute known decl.type) value then
-          known := known.insert binder.fvarId! decoded
-    let values ← CEX.complete missing hypotheses known
+      let type := substitute values decl.type
+      let value ←
+        if let some modelValue := modelValues[decl.userName]? then CEX.decode? type modelValue
+        else if complete && !isTypeUniverse decl.type then defaultValue? type
+        else pure none
+      if let some value := value then values := values.insert binder.fvarId! value
     let proposition := substitute values (← mkForallFVars hypothesisBinders body)
     let coversInputs := inputs.all fun (binder, _) => (values.get? binder.fvarId!).isSome
     let closed := !proposition.hasFVar && !proposition.hasMVar

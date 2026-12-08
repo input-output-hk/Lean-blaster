@@ -145,6 +145,24 @@ info: ✅ Replay: the instantiated Lean proposition evaluates to false
 #guard_msgs (info) in
 #blaster (backend: ffi) (replay: 1) (solve-result: 1) [∀ (token : Token), False]
 
+set_option trace.Translate.optExpr true in
+/--
+info: ✅ Expected Falsified
+---
+info: Counterexample:
+---
+info:  - y: (7 : Nat)
+---
+info:  - x: (Nat.zero : Nat)
+---
+info: ✅ Replay: the instantiated Lean proposition evaluates to false
+---
+trace: [Translate.optExpr] optimized expression: ∀ (y : Nat), ¬7 = y
+-/
+#guard_msgs in
+#blaster (backend: ffi) (replay: 1) (solve-result: 1)
+  [∀ (x y : Nat), x + 7 = x + y → False]
+
 #eval do
   let ctx ← Blaster.Smt.FFI.mkContext
   let ast ← ctx.mkStringLit "éλ🔍"
