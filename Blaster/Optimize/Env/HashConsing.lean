@@ -7,6 +7,60 @@ namespace Blaster.Optimize
 
 abbrev InstCache := HashMap InstKey Expr
 
+/-- Perform the following normalization on `l`
+    - When `l := .mvar m`
+       - When `some l := getLevelMVarAssignmentExp (← getMCtx) m`
+          - return l
+       - Otherwise
+          - return ⊥
+    - When `l := .succ l'`
+        - return .succ (← normLevel l')
+    - When `l := .max l1 l2`
+        let r1 ← normLevel l1
+        let r2 ← normLevel l2
+        - When `r1 < r2`
+           - return .max r1 r2
+        - Otherwise
+           - return .max r2 r1
+    - When `l := .imax l1 l2`
+        - return .imax (← normLevel l1) (← normLevel l2)
+    - Otherwise
+        - return `l`
+-/
+partial def normLevelAux (l : Level) : TranslateEnvT Level := do
+ match l with
+ | .mvar m =>
+      let some l := getLevelMVarAssignmentExp (← getMCtx) m
+        | throwEnvError "normLevel: level assignment expected for meta variables {reprStr m}"
+      normLevelAux l
+ | .succ l' =>
+      let r ← normLevelAux l'
+      if levelEq r l' then return l else return .succ r
+ | .max l1 l2 =>
+      let r1 ← normLevelAux l1
+      let r2 ← normLevelAux l2
+      let m := if r1.normLt r2 then Level.max r1 r2 else Level.max r2 r1
+      return m
+ | .imax l1 l2 =>
+      let r1 ← normLevelAux l1
+      let r2 ← normLevelAux l2
+      if levelEq r1 l1 && levelEq r2 l2 then return l else return .imax r1 r2
+ | _ => return l -- case for .param and .zero
+
+def normLevel (l : Level) : TranslateEnvT Level :=
+  return (← normLevelAux l).normalize
+
+/-- Normalize each level in `xs`, returning `xs` itself (no reallocation)
+    when no level changes — the common case when no level mvars are present. -/
+partial def normLevels (xs : List Level) : TranslateEnvT (List Level) := do
+  match xs with
+  | [] => return xs
+  | x :: rest =>
+      let x' ← normLevel x
+      let rest' ← normLevels rest
+      if levelEq x' x && levelsEq rest' rest then return xs
+      else return x' :: rest'
+
 inductive HashConsStack where
   | WaitAppFun (e a : Expr)
   | WaitAppArg (e f : Expr)
@@ -74,7 +128,24 @@ private unsafe def hashconsAux (cur : Expr) (isResult : Bool) (stk : Array HashC
     if !exprEq cached.expr instCacheMiss then hashconsAux cached.expr true stk
     else
        match cur with
-       | .bvar .. | .mvar .. | .const .. | .fvar .. | .sort .. | .lit .. =>
+       | .const n xs =>
+           let ls ← normLevels xs
+           if levelsEq ls xs then
+             updateHashConsCache cur
+             hashconsAux cur true stk
+           else
+             let cur' := Expr.const n ls
+             let cached := (← get).optEnv.hashConsCache.getD cur' instCacheMiss
+             if !exprEq cached.expr instCacheMiss
+             then hashconsAux cached.expr true stk
+             else
+               updateHashConsCache cur'
+               hashconsAux cur' true stk
+       | .mvar .. =>
+           let some v ← getExprMVarAssignment? cur.mvarId!
+             | throwEnvError "hashconsAux: assignment expected for meta variable {reprStr cur} !!!"
+           hashconsAux v false stk
+       | .bvar .. | .fvar .. | .sort .. | .lit .. =>
            updateHashConsCache cur
            hashconsAux cur true stk
        | .app f a =>
@@ -96,7 +167,10 @@ private unsafe def hashconsAux (cur : Expr) (isResult : Bool) (stk : Array HashC
             let stk := stk.push (.WaitProjExpr cur)
             hashconsAux b false stk
 
-/-- Apply hashconsing on an expression. -/
+/-- Apply hashconsing on an expression.
+    Normalization on Level is also performed for const expression.
+    MVar instantiation is also performed.
+-/
 @[always_inline, inline]
 def hashcons (e : Expr) : TranslateEnvT Expr :=
   unsafe hashconsAux e false (Array.emptyWithCapacity e.approxDepth.toNat)

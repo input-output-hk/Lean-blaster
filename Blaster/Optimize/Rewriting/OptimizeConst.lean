@@ -6,60 +6,6 @@ open Lean Meta Elab
 
 namespace Blaster.Optimize
 
-/-- Perform the following normalization on `l`
-    - When `l := .mvar m`
-       - When `some l := getLevelMVarAssignmentExp (← getMCtx) m`
-          - return l
-       - Otherwise
-          - return ⊥
-    - When `l := .succ l'`
-        - return .succ (← normLevel l')
-    - When `l := .max l1 l2`
-        let r1 ← normLevel l1
-        let r2 ← normLevel l2
-        - When `r1 < r2`
-           - return .max r1 r2
-        - Otherwise
-           - return .max r2 r1
-    - When `l := .imax l1 l2`
-        - return .imax (← normLevel l1) (← normLevel l2)
-    - Otherwise
-        - return `l`
--/
-partial def normLevelAux (l : Level) : TranslateEnvT Level := do
- match l with
- | .mvar m =>
-      let some l := getLevelMVarAssignmentExp (← getMCtx) m
-        | throwEnvError "normLevel: level assignment expected for meta variables {reprStr m}"
-      normLevelAux l
- | .succ l' =>
-      let r ← normLevelAux l'
-      if levelEq r l' then return l else return .succ r
- | .max l1 l2 =>
-      let r1 ← normLevelAux l1
-      let r2 ← normLevelAux l2
-      let m := if r1.normLt r2 then Level.max r1 r2 else Level.max r2 r1
-      return m
- | .imax l1 l2 =>
-      let r1 ← normLevelAux l1
-      let r2 ← normLevelAux l2
-      if levelEq r1 l1 && levelEq r2 l2 then return l else return .imax r1 r2
- | _ => return l -- case for .param and .zero
-
-def normLevel (l : Level) : TranslateEnvT Level :=
-  return (← normLevelAux l).normalize
-
-/-- Normalize each level in `xs`, returning `xs` itself (no reallocation)
-    when no level changes — the common case when no level mvars are present. -/
-partial def normLevels (xs : List Level) : TranslateEnvT (List Level) := do
-  match xs with
-  | [] => return xs
-  | x :: rest =>
-      let x' ← normLevel x
-      let rest' ← normLevels rest
-      if levelEq x' x && levelsEq rest' rest then return xs
-      else return x' :: rest'
-
 /-- Given `e := Expr.const n l, apply the following normalization rule:
      - When `n := Nat.zero` return `Expr.lit (Literal.natVal 0)`
 
@@ -113,6 +59,8 @@ partial def normLevels (xs : List Level) : TranslateEnvT (List Level) := do
              - return `mkExpr (← resolveTypeAbbrev e)`
          - Otherwise
              - return `mkExpr e`
+
+    NOTE: normalization of levels is guaranteed by hashconsing
 -/
 def normConst (e : Expr) (stack : List OptimizeStack) : TranslateEnvT OptimizeContinuity := do
   match e with
@@ -123,24 +71,15 @@ def normConst (e : Expr) (stack : List OptimizeStack) : TranslateEnvT OptimizeCo
         if (← isPartialDef n) then throwEnvError "normConst: partial function not supported {n} !!!"
         if (← isUnsafeDef n) then throwEnvError "normConst: unsafe definition not supported {n} !!!"
         if let some r ← isToNormOpaqueFun n l then return r
-        let e' ← normConstLevel n l
-        if (← isCtorName n) then return ← stackContinuity stack e'
-        if let some r ← isHOF n e' then return r
-        if (← isResolvableType e')
-        then stackContinuity stack (← resolveTypeAbbrev e')
-        else stackContinuity stack e'
+        if (← isCtorName n) then return ← stackContinuity stack e
+        if let some r ← isHOF n e then return r
+        if (← isResolvableType e)
+        then stackContinuity stack (← resolveTypeAbbrev e)
+        else stackContinuity stack e
 
   | _ => throwEnvError "normConst: name expression expected but got {reprStr e}"
 
   where
-    /-- Normalizing level in Expr.const due to normalization perform on sort (see normSort in Basic) -/
-    @[always_inline, inline]
-    normConstLevel (n : Name) (xs : List Level) : TranslateEnvT Expr := do
-      let ls ← normLevels xs
-      -- reuse the original node when levels are unchanged (avoids allocating
-      -- a fresh const just to probe the hash-cons cache)
-      if levelsEq ls xs then mkExpr e else mkExpr (Expr.const n ls)
-
     /-- Apply the following normalization rules on opaque functions:
          - Nat.pred ==> λ n => n - 1
          - Nat.succ ==> λ n => 1 + n

@@ -326,18 +326,12 @@ partial def mkLevelTerm (l : Level) : GenM Term := do
       | none => throwError "blaster: universe level parameter `{u}` cannot be recovered from the lhs"
   | .mvar .. => throwError "blaster: unexpected universe level meta variable"
 
-/-- Return `true` when `l` contains a `max` or an `imax`. -/
-partial def containsMaxOrIMax (l : Level) : Bool :=
-  match l with
-  | .max .. | .imax .. => true
-  | .succ l => containsMaxOrIMax l
-  | _ => false
-
 /-- Same as `mkLevelTerm`, but the built level is normalized when `l` contains a `max`/`imax`
     (e.g., `max u v` instantiated with `u := 0` and `v := 0` must be `0`, as elaborated by Lean). -/
 def mkLevelTermNorm (l : Level) : GenM Term := do
   let t ← mkLevelTerm l
-  if containsMaxOrIMax l then `(Level.normalize $t) else return t
+  -- We need to normalize levels
+  `(Level.normalize $t)
 
 def mkLevelsTerm (ls : List Level) : GenM Term := do
   let ts ← ls.toArray.mapM mkLevelTermNorm

@@ -26,7 +26,7 @@ def mk (_α : Sort u) : PUnit.{u+1} := PUnit.unit
 theorem mk_eq (α : Sort u) : mk α = PUnit.unit.{u+1} := rfl
 
 -- VALID expected by Blaster
-#blaster [∀ (α : Sort (max a b)), mk α = PUnit.unit]
+#blaster (only-optimize: 1) [∀ (α : Sort (max a b)), mk α = PUnit.unit]
 
 -- Counterexample expected by Blaster
 #blaster (gen-cex: 0) (solve-result: 1) [∀ (α : Sort (max a b)), mk α ≠ PUnit.unit]
