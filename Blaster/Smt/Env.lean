@@ -1,5 +1,6 @@
 import Lean
 import Blaster.Command.Options
+import Blaster.Counterexample.Decode
 import Blaster.Optimize.Env
 import Blaster.Smt.EmitCommand
 import Blaster.Smt.Result
@@ -20,7 +21,7 @@ private def minZ3Version : String := "5.4.0"
 def toResult (e : Expr) : Result :=
  match e with
  | Expr.const ``True _  => Result.Valid
- | Expr.const ``False _  => Result.Falsified []
+ | Expr.const ``False _  => Result.Falsified {}
  | _ => Result.Undetermined
 
 
@@ -65,11 +66,11 @@ def logResult (r : Result) (isCTI := false) (indLabel := "") (cexLabel := "Count
       else logWarningAt ref "⚠️ Undetermined"
 
   where
-    dumpCex (f : MessageData -> MetaM Unit) (failure : String) (cex : List String) : TranslateEnvT Unit := do
+    dumpCex (f : MessageData -> MetaM Unit) (failure : String) (cex : Counterexample.Model) : TranslateEnvT Unit := do
       if (← get).optEnv.options.solverOptions.generateCex then
          f failure
          f s!"{cexLabel}:"
-         cex.forM (λ s => f s!" - {s.trimRight}")
+         (cex.messages ++ cex.replayMessages).forM (λ s => f s!" - {s.trimRight}")
       else f failure
 
 /-- Tries to find if z3 is natively present in PATH, if not checks wsl z3 -/
@@ -165,28 +166,17 @@ def getOutputProof := λ h => getOutputModel h true
 partial def getErrorMsg (h : IO.FS.Handle) : IO String := normalizeLine <$> h.getLine
 
 /-- Retrieve an `eval` output from `h` after execution `(eval t)`
-    NOTE: An eval output may either correspond to a scalar value
-    or to an inductive datatype one. In the latter case it's provided
-    within parenthesis. The number of opening and closing parenthesis
-    should tally to stop reading from `h`.
+    Delimiters inside strings and quoted symbols do not end a response.
 -/
 partial def getOutputEval (h : IO.FS.Handle) : IO String := do
-  let line := normalizeLine (← h.getLine)
-  if line.get! 0 != '(' then return line
-  getIndValue line (tallyParenthesis line 0)
-
- where
-  tallyParenthesis (s : String) (tally : Int) : Int :=
-   s.foldr (λ c acc =>
-              match c with
-              | '(' => acc + 1
-              | ')' => acc - 1
-              | _ => acc) tally
-  getIndValue (acc : String) (tally : Int) : IO String := do
-    if tally == 0 then return acc
-    else
-      let line := normalizeLine (← h.getLine)
-      getIndValue (acc ++ line) (tallyParenthesis line tally)
+  readValue ""
+where
+  readValue (acc : String) : IO String := do
+    let line := normalizeLine (← h.getLine)
+    if line.isEmpty then throw (IO.userError "unexpected EOF while reading SMT value")
+    let acc := acc ++ line
+    if Counterexample.responseComplete acc then return acc
+    readValue acc
 
 /-- Push smt command `c` in the translation environment only when sOpts.dumpSmtLib is set -/
 def storeCommand (c : SmtCommand) : TranslateEnvT Unit := do
@@ -491,38 +481,23 @@ def evalTerm (t : SmtTerm) : TranslateEnvT String := do
   submitCommand (.evalTerm t)
   getOutputEval p.stdout
 
-/-- Try to retrieve the model when a `sat` result is obtained and dump result to stdout.
-    Do nothing when:
-      - No solver instance is defined
-      - Option solverOptions.generateCex is set to `false`
-    TODO: We need to define the Smt-lib syntax and term elaborator to parse produced model
-    and generate the corresponding Lean representation.
-    This will also be helpful when writing the test cases to validate the Smt-Lib translation.
--/
-def getModel : TranslateEnvT (List String) := do
+/-- Retain typed assignments and their raw SMT-LIB values. -/
+def getModel : TranslateEnvT Counterexample.Model := do
   let env ← get
-  let some p := env.smtEnv.smtProc | return []
-  let topVars := env.smtEnv.topLevelVars
-  if !env.optEnv.options.solverOptions.generateCex then return []
+  let some p := env.smtEnv.smtProc | return {}
+  if !env.optEnv.options.solverOptions.generateCex then return {}
   checkCancelTk?
-  if topVars.isEmpty
-  then
+  if env.smtEnv.topLevelVars.isEmpty then
     submitCommand (.getModel)
-    let s ← getOutputModel p.stdout
-    return [s]
-  else
-    -- Note: List is append when adding top level variables
-    -- We therefore need to traverse the list in reverse order to
-    -- properly display cex in the right order
-    let cexArray ← Array.foldlM (λ acc vars => genCexAtStep acc vars) #[] topVars
-    return cexArray.toList
-
-  where
-    genCexAtStep (cex : Array String) (vars : List TopLevelVar) : TranslateEnvT (Array String) := do
-      List.foldrM (λ v acc => return acc.push (← getVarValue v)) cex vars
-
-    getVarValue (v : TopLevelVar) : TranslateEnvT String := do
-      return s!"{v.userName}: {← evalTerm (smtSimpleVarId v.symbol)}"
+    return { messages := [← getOutputModel p.stdout] }
+  let mut bindings := #[]
+  let mut messages := #[]
+  for vars in env.smtEnv.topLevelVars do
+    for v in vars.reverse do
+      let raw ← evalTerm (smtSimpleVarId v.symbol)
+      bindings := bindings.push (← Counterexample.decode v.id.name v.userName v.type raw)
+      messages := messages.push s!"{v.userName}: {raw}"
+  return { bindings, messages := messages.toList }
 
 /-- Retrieve sat result from `h`.
     An error is triggered when an unexpected check-sat result is obtained.
@@ -563,7 +538,7 @@ def checkSat (readNativeModel := true) : TranslateEnvT Result := do
         if ← tk.isSet then throwInterruptException
       match status with
       | 0 => return .Valid
-      | 2 => return .Falsified (← if readNativeModel then getNativeModel sess else pure [])
+      | 2 => return .Falsified (← if readNativeModel then getNativeModel sess else pure {})
       | _ => return .Undetermined
   | none =>
       let some p := env.smtEnv.smtProc | return .Undetermined

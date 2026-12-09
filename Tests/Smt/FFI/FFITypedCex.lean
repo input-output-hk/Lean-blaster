@@ -115,6 +115,41 @@ info: ✅ Replay: the instantiated Lean proposition evaluates to false
 inductive Token where
   | idle
 
+instance : Blaster.Counterexample.ToCEX Token := ⟨fun _ => .string "idle"⟩
+
+run_cmd liftTermElabM do
+  let stx ← ofExcept (Parser.runParserCategory (← getEnv) `term
+    "∀ (token : Token) (p : Point), p.x = 7 → p.y = true")
+  let expr ← Term.elabTermAndSynthesize stx (some (mkSort .zero))
+  let env := {(default : Blaster.Optimize.TranslateEnv) with
+    optEnv.options.solverOptions.solveResult := .ExpectedFalsified}
+  let ((result, _), _) ← Blaster.Smt.Translate.main expr |>.run env
+  let .Falsified model := result | throwError "expected native counterexample"
+  let #[binding] := model.bindings | throwError "the omitted input changed the solver model size"
+  unless binding.name == `p && binding.value.isSome do
+    throwError "the omitted input changed the structured solver bindings"
+  let #[completion] := model.replayCompletions | throwError "missing typed completion"
+  let json ← completion.toJson
+  unless completion.name == `token &&
+      (json.getObjValAs? String "origin").toOption == some "replay-completion" &&
+      ((json.getObjValD "value").getObjValAs? String "value").toOption == some "idle" do
+    throwError "completion did not preserve its original type and ToCEX instance"
+  let encoded ← model.toJson
+  unless (encoded.getObjValAs? (Array Json) "bindings").toOption.map Array.size == some 1 do
+    throwError "replay completion leaked into the solver model as JSON"
+
+opaque unresolved (n : Int) : Prop := n = 7
+
+run_cmd liftTermElabM do
+  let stx ← ofExcept (Parser.runParserCategory (← getEnv) `term "∀ (n : Int), unresolved n")
+  let expr ← Term.elabTermAndSynthesize stx (some (mkSort .zero))
+  let env := {(default : Blaster.Optimize.TranslateEnv) with optEnv.options.solverOptions.replay := true}
+  let ((result, verdict), _) ← (Blaster.Smt.finishNativeCounterexample expr).run env
+  let .Falsified model := result | throwError "expected falsified result from native completion"
+  unless model.bindings.isEmpty && model.replayCompletions.size == 1 && model.replayMessages.isEmpty &&
+      verdict.any (fun text => (text.splitOn "inconclusive").length > 1) do
+    throwError "inconclusive Lean replay discarded its candidate or claimed a witness"
+
 set_option trace.Translate.optExpr true in
 /--
 info: ✅ Expected Falsified
@@ -188,8 +223,9 @@ trace: [Translate.optExpr] optimized expression: ∀ (y : Nat), ¬7 = y
     .SmtIdent (.SimpleIdent (.NormalSymbol "hidden")), .NumTerm 1])
   let model ← s.checkSat #[] true
   match model with
-  | .Falsified [raw] =>
-      unless raw.contains 'h' do
+  | .Falsified model =>
+      let [raw] := model.messages | throw (IO.userError "native model fallback returned no model")
+      unless model.bindings.isEmpty && raw.contains 'h' do
         throw (IO.userError "native model fallback omitted the declared symbol")
   | _ => throw (IO.userError "native model fallback returned no model")
 
