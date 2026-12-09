@@ -123,7 +123,7 @@ run_cmd liftTermElabM do
   let expr ← Term.elabTermAndSynthesize stx (some (mkSort .zero))
   let env := {(default : Blaster.Optimize.TranslateEnv) with
     optEnv.options.solverOptions.solveResult := .ExpectedFalsified}
-  let ((result, _), _) ← Blaster.Smt.Translate.main expr |>.run env
+  let ((result, _), _) ← (Blaster.Smt.Translate.main expr (completeCex := true)).run env
   let .Falsified model := result | throwError "expected native counterexample"
   let #[binding] := model.bindings | throwError "the omitted input changed the solver model size"
   unless binding.name == `p && binding.value.isSome do

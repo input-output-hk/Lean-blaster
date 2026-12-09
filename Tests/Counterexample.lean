@@ -90,7 +90,7 @@ run_cmd liftTermElabM do
     "∀ (p : Tests.Counterexample.Payload), p.tags = [\"(\"] → p.amount < 0")
   let expr ← Term.elabTermAndSynthesize stx (some (mkSort .zero))
   let env := {(default : Blaster.Optimize.TranslateEnv) with
-    optEnv.options.solverOptions.solveResult := .ExpectedFalsified}
+    optEnv.options.solverOptions := { backend := .smtlib, solveResult := .ExpectedFalsified }}
   let ((result, _), _) ← Blaster.Smt.Translate.main expr |>.run env
   let .Falsified model := result | throwError "expected a structured solver counterexample"
   unless model.bindings.size == 1 do throwError "missing record assignment"
