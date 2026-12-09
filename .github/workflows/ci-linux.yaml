@@ -16,10 +16,11 @@ env:
   LEAN_VERSION: "4.24.0"
   Z3_VERSION: "5.4.0"
   GLIBC_Z3: "2.39"
+  Z3_ARCHIVE_SHA256: "708d4c296e01aab4554dd567e46f803efd229140fb646fb51aabb8e2388a2929"
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Setup Lean
@@ -37,9 +38,10 @@ jobs:
         if: env.Z3_VERSION != 'master'
         run: |
           cd /home/runner/
-          wget -q https://github.com/Z3Prover/z3/releases/download/z3-${{ env.Z3_VERSION }}/z3-${{ env.Z3_VERSION }}-x64-glibc-${{ env.GLIBC_Z3 }}.zip
-          unzip -q z3-${{ env.Z3_VERSION }}-x64-glibc-${{ env.GLIBC_Z3 }}.zip
-          chmod +x z3-${{ env.Z3_VERSION }}-x64-glibc-${{ env.GLIBC_Z3 }}.zip
+          archive="z3-$Z3_VERSION-x64-glibc-$GLIBC_Z3.zip"
+          wget -q "https://github.com/Z3Prover/z3/releases/download/z3-$Z3_VERSION/$archive"
+          printf '%s  %s\n' "$Z3_ARCHIVE_SHA256" "$archive" | sha256sum --check
+          unzip -q "$archive"
           z3_root="/home/runner/z3-${{ env.Z3_VERSION }}-x64-glibc-${{ env.GLIBC_Z3 }}"
           echo "$z3_root/bin" >> "$GITHUB_PATH"
           echo "Z3_LIB_PATH=$z3_root/bin" >> "$GITHUB_ENV"
@@ -59,7 +61,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /home/runner/z3-master
-          key: z3-master-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.z3-master.outputs.sha }}
+          key: z3-master-pic-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.z3-master.outputs.sha }}
 
       - name: Build Z3 from master
         if: env.Z3_VERSION == 'master' && steps.z3-master-cache.outputs.cache-hit != 'true'
@@ -69,6 +71,7 @@ jobs:
           cmake -S z3-src -B z3-src/build \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DZ3_BUILD_PYTHON_BINDINGS=OFF \
             -DZ3_BUILD_TEST_EXECUTABLES=OFF \
             -DCMAKE_INSTALL_PREFIX=/home/runner/z3-master
@@ -101,8 +104,8 @@ jobs:
 
       - name: Check Z3 C API before Lean build
         run: |
-          cc -g -O0 -I"$Z3_INC_PATH" scripts/z3_native_smoke.c \
-            -L"$Z3_LIB_PATH" -lz3 -o /tmp/z3_native_smoke
+          cc -g -O0 -I"$Z3_INC_PATH" -c scripts/z3_native_smoke.c -o /tmp/z3_native_smoke.o
+          c++ /tmp/z3_native_smoke.o "$Z3_LIB_PATH/libz3.a" -o /tmp/z3_native_smoke
           /tmp/z3_native_smoke
 
       - name: Build and Validate Blaster
@@ -123,17 +126,20 @@ jobs:
             echo 'A Z3 shim object contains a non-PIC x86_64 relocation' >&2
             exit 1
           fi
-          if ldd "$shim" | grep -q 'libz3\.so'; then
-            echo 'Z3 was linked dynamically into the Lean shim' >&2
+          dependencies=$(readelf -d "$shim")
+          grep -Eq 'SONAME.*\[libz3shim\.so\]' <<< "$dependencies"
+          if grep -Eq 'NEEDED.*\[(libz3\.so|libstdc\+\+\.so|libgcc_s\.so)' <<< "$dependencies"; then
+            echo 'The Z3 shim depends on a shared solver or GCC runtime' >&2
             exit 1
           fi
-          if nm -D --defined-only "$shim" | grep -Eq '(_Unwind_|__gxx_personality_v0)'; then
+          globals=$(nm -D --defined-only "$shim")
+          if grep -Eq '(_Unwind_|__gxx_personality_v0)' <<< "$globals"; then
             echo 'The Z3 C++ exception runtime leaked into the global symbol table' >&2
             exit 1
           fi
 
       - name: Check native Lean solver and exception runtime
-        run: lake build Tests.StateMachine.Counter03
+        run: lake build Tests.StateMachine.Counter03 Tests.Smt.FFI.FFIShapeGuards
 
       - name: Upload Blaster build log
         if: failure()
@@ -143,6 +149,7 @@ jobs:
           path: ./Blaster/build.log
 
       - name: Execute and Validate Tests
+        shell: bash
         run: LEAN_NUM_THREADS=5 lake test 2>&1 | tee Tests/build.log
 
       - name: Upload Tests log
