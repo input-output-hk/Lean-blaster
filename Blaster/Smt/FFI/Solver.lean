@@ -19,4 +19,7 @@ namespace Blaster.Smt.FFI
 /-- Install the random seed on the solver via `Z3_params`. -/
 @[extern "lean_z3_solver_set_seed"]    opaque Solver.setRandomSeed : Solver → UInt32 → IO Unit
 
+@[extern "lean_z3_solver_statistics"] opaque Solver.statistics : Solver → IO String
+@[extern "lean_z3_solver_reason_unknown"] opaque Solver.reasonUnknown : Solver → IO String
+
 end Blaster.Smt.FFI

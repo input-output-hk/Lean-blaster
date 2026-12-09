@@ -2,6 +2,7 @@ import Lean
 import Blaster.Command.Options
 import Blaster.Optimize.Basic
 import Blaster.Smt.Env
+import Blaster.Smt.Telemetry
 import Blaster.Smt.Term
 import Blaster.Smt.Translate.Application
 
@@ -48,7 +49,34 @@ partial def translateExpr (e : Expr) (topLevel := true) : TranslateEnvT SmtTerm 
      | Expr.sort _ => throwEnvError "translateExpr: unexpected sort type {reprStr e}" -- sort type are handled elsewhere
   visit e topLevel
 
+register_option blaster.useSmtlib : Bool := {
+  defValue := false
+  descr := "use the external SMT-LIB solver for this Blaster invocation"
+}
+
+register_option blaster.smtlibFallbackAfter : Nat := {
+  defValue := 0
+  descr := "cap the native solver check in seconds, then retry undetermined queries through SMT-LIB"
+}
+
+register_option blaster.randomSeed : Nat := {
+  defValue := 1
+  descr := "override the solver random seed for this Blaster invocation"
+}
+
+register_option blaster.collectSolverStats : Bool := {
+  defValue := false
+  descr := "record statistics for each SMT solver attempt"
+}
+
 def Translate.main (e : Expr) (logUndetermined := true) (completeCex := false) : TranslateEnvT (Result × Expr) := do
+  let settings ← getOptions
+  if settings.contains `blaster.randomSeed then
+    let seed := blaster.randomSeed.get settings
+    if seed > 4294967295 then throwError "Blaster random seed exceeds the unsigned 32-bit range"
+    modify fun env => { env with optEnv.options.solverOptions.randomSeed := some seed }
+  if blaster.useSmtlib.get settings then
+    modify fun env => { env with optEnv.options.solverOptions.backend := .smtlib }
   -- set start local context
   updateLocalContext (← mkLocalContext)
   let (source, e) ← toPropExpr e
@@ -61,27 +89,22 @@ def Translate.main (e : Expr) (logUndetermined := true) (completeCex := false) :
         if logUndetermined then logResult res
         return (res, optExpr)
       else
-        -- set backend solver
-        setBlasterProcess
-        let st ← profileTask "Translation" $ translateExpr optExpr
-        -- assert negation for check sat
-        profileTask "Submitting Smt Query" $ assertTerm (notSmt st)
-        -- dump smt commands submitted to backend solver when `dumpSmtLib` option is set.
-        logSmtQuery
-        let env ← get
-        let replay := env.optEnv.options.solverOptions.replay
-        let useNative := env.smtEnv.smtSession.isSome && (completeCex || replay)
-        try
-          let res ← profileTask "Solve" (checkSat (readNativeModel := !useNative))
-          let (res, verdict) ←
-            if isFalsifiedResult res && useNative then finishNativeCounterexample source completeCex
-            else pure (res, if isFalsifiedResult res && replay then
-              some "⚠️ Replay unavailable: select (backend: ffi)" else none)
-          if !isUndeterminedResult res || logUndetermined then logResult res
-          verdict.forM fun msg => do logInfoAt (← getRef) msg
-          return (res, optExpr)
-        finally
-          discard $ exitSmt
+        let initial ← get
+        let options := initial.optEnv.options.solverOptions
+        let nativeSeconds := blaster.smtlibFallbackAfter.get settings
+        let fallback := nativeSeconds > 0 && options.backend == .ffi && !options.onlySmtLib
+        if fallback then
+          let limit := min nativeSeconds (options.timeout.getD nativeSeconds)
+          modify fun env => { env with optEnv.options.solverOptions.timeout := some limit }
+        let result ← solve source optExpr (logUndetermined && !fallback)
+        if fallback && isUndeterminedResult result then
+          logInfoAt (← getRef) "Native Z3 returned undetermined; retrying via SMT-LIB"
+          let attempts := (← get).solverAttempts
+          set { initial with
+            optEnv.options.solverOptions.backend := .smtlib
+            smtEnv.solverAttempts := attempts }
+          return ((← solve source optExpr logUndetermined), optExpr)
+        return (result, optExpr)
   | res =>
      let opts := (← get).optEnv.options.solverOptions
      let (res, verdict) ←
@@ -93,6 +116,30 @@ def Translate.main (e : Expr) (logUndetermined := true) (completeCex := false) :
      return (res, optExpr)
 
   where
+    solve (source optExpr : Expr) (logUndetermined : Bool) : TranslateEnvT Result := do
+      setBlasterProcess
+      let st ← profileTask "Translation" $ translateExpr optExpr
+      profileTask "Submitting Smt Query" $ assertTerm (notSmt st)
+      logSmtQuery
+      let env ← get
+      let replay := env.optEnv.options.solverOptions.replay
+      let useNative := env.smtEnv.smtSession.isSome && (completeCex || replay)
+      try
+        let collectStats := blaster.collectSolverStats.get (← getOptions)
+        let start ← if collectStats then IO.monoMsNow else pure 0
+        let result ← profileTask "Solve" (checkSat (readNativeModel := !useNative))
+        if collectStats then
+          recordSolverAttempt result ((← IO.monoMsNow) - start)
+        let (result, verdict) ←
+          if isFalsifiedResult result && useNative then finishNativeCounterexample source completeCex
+          else pure (result, if isFalsifiedResult result && replay then
+            some "⚠️ Replay unavailable: select (backend: ffi)" else none)
+        if !isUndeterminedResult result || logUndetermined then logResult result
+        verdict.forM fun msg => do logInfoAt (← getRef) msg
+        return result
+      finally
+        discard $ exitSmt
+
     isTheoremExpr (e : Expr) : TranslateEnvT (Option Expr) := do
       let Expr.const n _ := e.getAppFn' | return none
       let ConstantInfo.thmInfo info ← getConstEnvInfo n | return none

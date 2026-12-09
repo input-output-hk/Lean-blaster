@@ -109,6 +109,31 @@ LEAN_EXPORT lean_obj_res lean_z3_solver_model_str(b_lean_obj_arg s, lean_obj_arg
   return z3_io_ok(res);
 }
 
+/* Serialize the context-owned statistics before releasing their reference. */
+LEAN_EXPORT lean_obj_res lean_z3_solver_statistics(b_lean_obj_arg s, lean_obj_arg w) {
+  (void)w;
+  Z3_context ctx = sctx(s);
+  Z3_stats stats = Z3_solver_get_statistics(ctx, ssol(s));
+  if (!stats) {
+    lean_dec(s);
+    return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string("Z3 returned no statistics")));
+  }
+  Z3_stats_inc_ref(ctx, stats);
+  const char *text = Z3_stats_to_string(ctx, stats);
+  lean_object *res = lean_mk_string(text ? text : "");
+  Z3_stats_dec_ref(ctx, stats);
+  lean_dec(s);
+  return z3_io_ok(res);
+}
+
+LEAN_EXPORT lean_obj_res lean_z3_solver_reason_unknown(b_lean_obj_arg s, lean_obj_arg w) {
+  (void)w;
+  const char *text = Z3_solver_get_reason_unknown(sctx(s), ssol(s));
+  lean_object *res = lean_mk_string(text ? text : "");
+  lean_dec(s);
+  return z3_io_ok(res);
+}
+
 /* Return the evaluated Z3 AST itself. It is context-owned; callers keep the
  * session (and thus the context) alive while inspecting it. */
 LEAN_EXPORT lean_obj_res lean_z3_solver_eval_ast(b_lean_obj_arg s, b_lean_obj_arg a, lean_obj_arg w) {

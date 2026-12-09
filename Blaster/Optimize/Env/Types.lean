@@ -690,6 +690,9 @@ abbrev AbstractTypeCache := HashMap PtrExpr SmtSymbol
 
 /-- Type defining the environment used when translating to Smt-Lib. -/
 structure SmtEnv where
+  /-- Ordered measurements for every SMT attempt in this verification. -/
+  solverAttempts : Array Lean.Json := #[]
+
   /-- Cache memoizing the translation to Smt-Lib term. -/
   translateCache : HashMap PtrExpr SmtTerm
 
@@ -827,6 +830,9 @@ instance : Inhabited TranslateEnv where
     { smtEnv := default,
       optEnv := default
     }
+
+def TranslateEnv.solverAttempts (env : TranslateEnv) : Array Lean.Json :=
+  env.smtEnv.solverAttempts
 
 abbrev TranslateEnvT := StateRefT TranslateEnv MetaM
 
