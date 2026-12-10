@@ -46,9 +46,16 @@ partial def buildSort (se : SortExpr) : BuildM Z3Sort := do
         let s ← ctx.mkDatatypeSort nm.toString argSorts
         modify fun st => { st with instSortCache := st.instSortCache.insert se s }
         return s
-      match (← get).sorts.get? nm with
-      | some s => return s
-      | none => throw (IO.userError s!"buildSort: unknown parameterized sort {nm.toString}")
+      -- Z3's uninterpreted sorts are monomorphic. Keep every instantiation of an
+      -- SMT-LIB sort constructor distinct: collapsing e.g. (@@ArrowT2 A Bool)
+      -- and (@@ArrowT2 B Bool) makes their function axioms interact unsoundly.
+      unless (← get).sorts.contains nm do
+        throw (IO.userError s!"buildSort: unknown parameterized sort {nm.toString}")
+      if let some s := (← get).instSortCache.get? se then return s
+      let _ ← args.mapM buildSort
+      let s ← ctx.mkUninterpSort s!"Blaster.inst.{se}"
+      modify fun st => { st with instSortCache := st.instSortCache.insert se s }
+      return s
 
 /-- Does `se` mention the sort symbol `target` anywhere? Used to reject
     (MVP: non-recursive datatypes only) self-recursive datatype fields with a
@@ -99,8 +106,8 @@ def buildFieldSortRef (group : Array SmtSymbol) (se : SortExpr) :
       not-yet-declared group sibling resolves when its own `mkPolyDatatype` runs).
     * any other `.ParamSort head args` (`head` is NOT a datatype — an uninterpreted
       arity-n sort like `@@ArrowT2`, or `Array`) → `buildSort` on the whole sort:
-      `Array` is resolved structurally; an uninterpreted parameterized sort collapses
-      to its declared sort (its type args are ignored, as the FFI does elsewhere). A
+      `Array` is resolved structurally; each uninterpreted parameterized sort
+      instantiation gets its own monomorphic Z3 sort. A
       parametric datatype declared only LATER (outside `group`) falls through to
       `buildSort`'s generic "unknown parameterized sort" error.
     The result is always a REAL sort, used with `sort_ref 0` (never NULL). -/
@@ -527,7 +534,7 @@ def mutualDeclOrder (group : Array SmtSymbol) (edges : Array (SmtSymbol × SmtSy
     Z3 type variable per param (`mkTypeVar`, mapped by param symbol); each field's sort +
     `sort_ref` is resolved by `buildParamFieldSortRef` (param → type var; regular self-ref →
     NULL + ref 1; nested self / declared-datatype instantiation / forward-ref →
-    `Z3_mk_datatype_sort`; uninterpreted `@@ArrowT2`/`Array` → `buildSort` collapse). The
+    `Z3_mk_datatype_sort`; uninterpreted `@@ArrowT2`/`Array` → `buildSort`). The
     instantiated (monomorphized) func_decls are recovered on demand at use sites via the
     `dt*` calls, keyed by name. Register the template AFTER the Z3 call succeeds (no
     half-populated registry); `group = #[nm]` (a single datatype is its own only sibling). -/
@@ -721,7 +728,7 @@ partial def runCommand (c : SmtCommand) : BuildM Unit := do
           -- Per field: (Z3 sort, sort_ref). `group` = all member names, so a self OR sibling
           -- reference resolves via `mkDatatypeSort` (forward-ref, ref 0); a REGULAR self-ref of
           -- THIS member gets NULL + ref 1 (`buildParamFieldSortRef` keys `isRegularSelfRef` on `nm`);
-          -- `@@ArrowT2`/`Array` collapse via `buildSort`.
+          -- `@@ArrowT2` is monomorphized, and `Array` is structural, via `buildSort`.
           let fieldData : Array (Array (Z3Sort × UInt32)) ←
             decl.ctors.mapM (fun (_, sels) =>
               (selsOf sels).mapM (fun (_, se) =>

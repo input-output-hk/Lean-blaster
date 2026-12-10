@@ -50,7 +50,8 @@ structure BuildState where
   accessorIndex   : Std.HashMap SmtSymbol (SmtSymbol × Nat × Nat)
   /-- recognizer name (`is-<ctor>`) → (datatypeName, ctor index). -/
   recognizerIndex : Std.HashMap SmtSymbol (SmtSymbol × Nat)
-  /-- cache of instantiated datatype sorts, keyed by the `.ParamSort` SortExpr. -/
+  /-- Cache of instantiated datatype and uninterpreted parameterized sorts,
+      keyed by the full `.ParamSort` expression. -/
   instSortCache   : Std.HashMap SortExpr Z3Sort
 
 def BuildState.mk (ctx : Context) : IO BuildState := return {

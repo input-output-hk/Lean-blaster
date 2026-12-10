@@ -8,3 +8,4 @@ import Tests.StateMachine.Counter05
 import Tests.StateMachine.Counter06
 import Tests.StateMachine.Counter07
 import Tests.StateMachine.FFICounter
+import Tests.StateMachine.FFIArrowSortSoundness
