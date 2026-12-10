@@ -673,6 +673,16 @@ runtime. Use the installation's `include` and library directories if they
 differ from `/usr/local`. For a typed counterexample and Lean-side replay, use
 `#blaster (backend: ffi) (replay: 1) [∀ (n : Nat), n = 0]`.
 
+When invoking `lean` directly on macOS, load the native shim before Blaster:
+
+```bash
+lake build Blaster:shared
+lake env lean --load-dynlib=.lake/build/lib/libz3shim.dylib \
+  --load-dynlib=.lake/build/lib/libBlaster.dylib MyFile.lean
+```
+
+Loading `libBlaster.dylib` alone leaves its `lean_z3_*` calls unresolved.
+
 Just to be sure, you can run the simple test we provide in this repository, as follows:
 
 ```bash
