@@ -925,7 +925,9 @@ def translateInductiveType
 
   genIndParams (indVal : InductiveVal) : TranslateEnvT (Option (Array SmtSymbol)) := do
    let params ←
-     Optimize.forallTelescope (← hashcons indVal.type) fun fvars _ => do
+     -- Hash-consing erases binder names from alpha-equivalent type signatures.
+     -- The constructor fields still use this inductive's own parameter names.
+     Optimize.forallTelescope indVal.type fun fvars _ => do
         let mut polyParams := #[]
         for h : i in [: fvars.size] do
           let arg := fvars[i]

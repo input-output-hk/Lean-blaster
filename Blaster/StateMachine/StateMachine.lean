@@ -162,7 +162,9 @@ def getSMTypes (smInst : Expr) : TranslateEnvT StateMachineEnv := do
   Expr.withApp inst fun f args => do
    let Expr.const `Blaster.StateMachine.StateMachine.mk _ := f
      | throwEnvError "StateMachine instance expected but got {reprStr f} !!!"
-   return {inputType := args[0]!, stateType := args[1]!, smName := n, initFlag := none}
+   -- Normalize closed aliases and projections before declaring symbolic inputs
+   -- and states. For example, Box { T := Bool } must become BoxCore Bool.
+   return {inputType := ← reduceAll args[0]!, stateType := ← reduceAll args[1]!, smName := n, initFlag := none}
 
 /-- Given `smInst` an instance of `StateMachine`, `iVar` input at step k and `state` at step k,
      - assert `assumptions iVar state`
