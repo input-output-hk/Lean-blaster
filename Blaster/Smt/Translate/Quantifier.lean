@@ -600,6 +600,8 @@ def createPredQualifierAppAux'
     Assume that there is no type abbreviation in `t`, i.e., call to `removeTypeAbbrev` has been applied.
 -/
 def createPredQualifierAppAux (st : SmtTerm) (t : Expr) (inPredQualifier := false) : TranslateEnvT SmtTerm := do
+  -- A closed projection such as U.Revision can still occur inside `next`.
+  let t ← if t.hasFVar then pure t else hashcons (← whnf t)
   let some decl ← getPredicateDeclaration (← resolveAxiomOrDeclaredOpaqueType t)
     | throwEnvError "createPredQualifierAppAux: predicate declaration expected for {reprStr t}"
   createPredQualifierAppAux' st t decl inPredQualifier
@@ -1174,6 +1176,8 @@ def translateNonOpaqueType
         - return `t`
 -/
 def translateSmtEquivType (n : Expr) (s : SmtSymbol) (t : SortExpr) : TranslateEnvT SortExpr := do
+ -- Keep the cache key stable when the type came from reducing a projection.
+ let n ← hashcons n
  match (← get).smtEnv.indTypeInstCache.get? n with
  | none =>
     let decl ← updateIndInstCache n s t (isReservedSymbol := true)
@@ -1280,6 +1284,10 @@ partial def translateTypeAux
   (termTranslator : Expr → TranslateEnvT SmtTerm)
   (t : Expr) (topts := (default : TypeOptions)) :
   TranslateEnvT SortExpr := do
+   -- The SMT sort is determined by the reduced type, not a closed projection.
+   let t ← match t.getAppFn with
+     | .proj .. => hashcons (← whnf t)
+     | _ => pure t
    let e := t.getAppFn
    match e with
    | Expr.const .. =>
