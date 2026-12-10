@@ -134,8 +134,12 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
 
   | .AppOptimizeImplicitArgs f args idx startIdx stopIdx pInfo prevInApp :: xs =>
        if idx ≥ stopIdx then
+          -- normalizing partially apply function
+         if let some pe ← normPartialFun? f args then
+            -- trace[Optimize.normPartial] "normalizing partial function {reprStr f} {reprStr args} => {reprStr pe}"
+            optimizeExprAux (.InitOptimizeExpr pe :: xs)
          -- try to apply registered optimization to avoid unecessary parameter optimization
-         if let some r ← applyExtension? f args xs (restart := true) then
+         else if let some r ← applyExtension? f args xs (restart := true) then
            -- restore previous isAppArg flag
            setIsAppArg prevInApp
            match r with
@@ -146,7 +150,7 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
          else if let some re ← normChoiceApplication? f args prevInApp then
            -- trace[Optimize.normChoiceApp] "normalizing choice application {reprStr f} {reprStr args} => {reprStr re}"
            optimizeExprAux (re :: xs)
-         else if isBlasterDiteConst f && args.size ≥ 2 then
+         else if isBlasterDiteConst f then
            -- applying choice reduction to avoid optimizing unreachable arguments in Blaster.dite'
            setIsAppArg true
            let condOpt := .InitOptimizeExpr args[1]!
@@ -188,14 +192,10 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
            | Sum.inr e' => return e'
            | Sum.inl stack' => optimizeExprAux stack'
          -- apply ite normalization rules only when fully applied
-         else if isBlasterDiteConst f && args.size == 4 then
+         else if isBlasterDiteConst f then
            match (← optimizeIfThenElse? f args xs) with
            | Sum.inr e' => return e'
            | Sum.inl stack' => optimizeExprAux stack'
-         -- normalizing partially apply function before unfolding non-opaque functions
-         else if let some pe ← normPartialFun? f args then
-           -- trace[Optimize.normPartial] "normalizing partial function {reprStr f} {reprStr args} => {reprStr pe}"
-           optimizeExprAux (.InitOptimizeExpr pe :: xs)
          -- unfold non-recursive and non-opaque functions
          -- NOTE: beta reduction performed by getUnfoldFunDef? when rf is a lambda term
          -- NOTE: we can only unfold once all parameters have been optimized.
@@ -397,13 +397,10 @@ def command (sOpts: BlasterOptions) (e : Expr) : MetaM (Expr × TranslateEnv) :=
   return res
 
 /-- Normalize a theorem tagged with the `blaster` attribute -/
-def normalizeThm (thm : Expr) (m : NormalizeMode) : MetaM Expr := do
-    let e ← (normalizeExpr thm m).run' default
-    return e
-
-initialize
-  -- install the normalization hook for Blaster extension
-  ThmOptFn.theoremNormalizerRef.set (some normalizeThm)
+@[export blaster_normalize_thm]
+def normalizeThmImp (thm : Expr) (m : NormalizeMode) : MetaM Expr := do
+  let e ← (normalizeExpr thm m).run' default
+  return e
 
 initialize
   registerTraceClass `Optimize.expr

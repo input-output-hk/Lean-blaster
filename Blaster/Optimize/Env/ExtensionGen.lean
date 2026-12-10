@@ -85,29 +85,16 @@ def tagRewriteLhs (thmExpr : Expr) : MetaM Expr := do
        mkForallFVars xs concl'
     | none => mkForallFVars xs concl
 
-/-! ## Normalization hook
-
-The optimizer modules sit above this module in the import graph, so the normalization of the
-theorem components is delegated to hooks installed at initialization time (see `Blaster.Optimize.Basic`).
+/-- Normalizer applied on tagged theorems or axioms.
+    See `Blaster.Optimize.Basic.normlizeThmImp` for the implementation of `normalizeThm`.
 -/
+@[extern "blaster_normalize_thm"] opaque normalizeThm : Expr → NormalizeMode → MetaM Expr
 
-abbrev TheoremNormalizer := Expr → NormalizeMode → MetaM Expr
-
-initialize theoremNormalizerRef : IO.Ref (Option TheoremNormalizer) ← IO.mkRef none
-
-/-- Normalizer applied on tagged theorems or axioms. -/
-def normalizeTheorem (thmExpr : Expr) : MetaM Expr := do
-  let thmExpr ← if thmExpr.hasMVar then instantiateMVars thmExpr else pure thmExpr
-  match ← theoremNormalizerRef.get with
-  | some f => f thmExpr .Restricted
-  | none => throwError "blaster: normalization hook not initialized"
 
 /-- Normalizer performing normalization and unfolding of the non-recursive functions, except for `head`
     and the heads of the recorded rules (see `NormalizeMode.Partial`). -/
-def normalizeAndUnfold (e : Expr) (head : Name) : MetaM Expr := do
-  match ← theoremNormalizerRef.get with
-  | some f => f e (.Partial head)
-  | none => throwError "blaster: normalization hook not initialized"
+def normalizeAndUnfold (e : Expr) (head : Name) : MetaM Expr :=
+  normalizeThm e (.Partial head)
 
 /-! ## Code generation monad -/
 
@@ -555,7 +542,7 @@ def mkRule (thmName head : Name) (thmType : Expr) : MetaM Rule := do
     Trigger an error when theorem normalizes to `False`.
 -/
 def generate (cfg : Config) (optFnType : Expr) : MetaM Outcome := do
-  let thmType ← normalizeTheorem (← tagRewriteLhs cfg.thmType)
+  let thmType ← normalizeThm (← tagRewriteLhs cfg.thmType) .Restricted
   if isTrueExpr thmType then return .native
   if isFalseExpr thmType then throwError "blaster: theorem {cfg.thmName} is unsound"
   let some (head, code) ← generateCode {cfg with thmType := thmType} | return .native
