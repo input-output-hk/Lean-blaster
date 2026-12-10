@@ -41,6 +41,7 @@ def fullyAppliedConst : HashSet Name :=
     ``Nat.div,
     ``Nat.mod,
     ``Nat.pow,
+    ``Nat.log2,
     ``String.append,
     ``String.length,
     ``String.replace
@@ -252,6 +253,27 @@ def translateNatPow (f : Expr) : TranslateEnvT SmtQualifiedIdent := do
 
 
 /-- Perform the following actions:
+     - Return `SimpleIdent "@Nat.log2` when entry `f := SimpleIdent "@Nat.log2"` exists in `funInstCache`
+     - Otherwise:
+        - define Nat sort (if necessary)
+        - define Int.ediv function (if necessary)
+        - define @Nat.log2 Smt function (i.e., see `defineNatLog2`)
+        - add entry `f := SimpleIdent "@Nat.log2"` to `funInstCache`
+        - return `SimpleIdent "@Nat.log2"`
+  Assume that `f := `Expr.const ``Nat.log2 []`
+-/
+def translateNatLog2 (f : Expr) : TranslateEnvT SmtQualifiedIdent := do
+ match (← get).smtEnv.funInstCache.get? f with
+ | none =>
+    discard $ translateNatType (← mkNatType)
+    discard $ translateIntEDiv (← mkIntEDivOp)
+    defineNatLog2
+    let smtId ← updateFunInstCache f natLog2Symbol
+    return smtId
+ | some smtId => return smtId
+
+
+/-- Perform the following actions:
      - Return `SimpleIdent "@Int.toNat"` when entry `n := SimpleIdent "@Int.toNat"` exists in `funInstCache`
      - Otherwise:
         - define Nat sort (if necessary)
@@ -329,6 +351,7 @@ def translateOpaqueFun (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT
   | ``Nat.mod => translateIntEMod f
   | ``Int.pow => translateIntPow f
   | ``Nat.pow => translateNatPow f
+  | ``Nat.log2 => translateNatLog2 f
   | ``LE.le
   | ``Nat.ble => getOpaqueSmtEquivFun f leqSymbol
   | ``LT.lt =>
@@ -972,18 +995,18 @@ def translateApp
   if isForbiddenConstExpr e then throwEnvError "unexpected name expression {reprStr e}"
   Expr.withApp e fun f args => do
     match f with
-    | Expr.const n _ =>
+    | Expr.const n u =>
          if let some r ← translateFullyApplied? f n args then return r
          if let some r ← translateEq? f n args then return r
-         if let some r ← translateRelational? f n args then return r
+         if let some r ← translateRelational? f u n args then return r
          if let some r ← translateDITE? f n args then return r
          if let some r ← translateOfNat? n args then return r
          if let some r ← translateDecide? n args then return r
          if let some r ← translateMatch? f args termTranslator then return r
          if let some r ← translateExists? n args then return r
-         if let some r ← translateRecFun? f n args then return r
+         if let some r ← translateRecFun? f u n args then return r
          if let some r ← translateAppliedCtor? f n args then return r
-         if let some r ← translateAxiomOrUndeclFun? f n args then return r
+         if let some r ← translateAxiomOrUndeclFun? f u n args then return r
          if let some r ← translateTheorem n args then return r
          if let some r ← translateInductivePredicate? f n args then return r
          if let some r ← translateIndTypeExpr? e termTranslator then return r
@@ -1051,12 +1074,12 @@ def translateApp
             termTranslator args[0]!
        | _ => return none
 
-    translateRelational? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+    translateRelational? (f : Expr) (u : List Level) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
       match n with
        | ``BEq.beq
        | ``LE.le
        | ``LT.lt =>
-            if (← isOpaqueRelational n args) then
+            if (← isOpaqueRelational n u args) then
               if args.size == 3 then
                 throwEnvError "translateRelational?: unexpected partially applied {n} got {reprStr args}"
               if args.size == 2 then return (← termTranslator (← Optimize.etaExpand e))
@@ -1086,8 +1109,8 @@ def translateApp
           genExistsTerm args[1]! |>.run' (initialQuantifierEnv false)
       | _ => return none
 
-    translateRecFun? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
-      if (← isOpaqueFun n args) then return none
+    translateRecFun? (f : Expr) (u : List Level) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      if (← isOpaqueFun n u args) then return none
       if !(← isRecursiveFun n) then return none
       let pInfo ← getFunEnvInfo f
       if pInfo.paramsInfo.size > args.size
@@ -1117,8 +1140,8 @@ def translateApp
       | none => isAxiomOrOpaque n
       | some fbody => isUndefinedClassFunApp (← betaLambdaShared fbody args)
 
-    translateAxiomOrUndeclFun? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
-      if (← isOpaqueFun n args) then return none
+    translateAxiomOrUndeclFun? (f : Expr) (u : List Level) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      if (← isOpaqueFun n u args) then return none
       if !(← isOpaqueAxiomOrUndeclFun f n args) then return none
       let pInfo ← getFunEnvInfo f
       if pInfo.paramsInfo.size > args.size then

@@ -30,6 +30,9 @@ namespace Blaster.Optimize
      - e1 ∧ e2 ==> e1 (if e1 =ₚₜᵣ e2)
      - e ∧ ¬ e ==> False
      - true = e ∧ false = e ==> False
+     - e1 ∧ e2 ==> False (if isNotRelNumOf e1 e2 ∨ isNotRelNumOf e2 e1)
+     - e1 ∧ e2 ==> e1 (if isEqRelNum e1 e2)
+     - e1 ∧ e2 ==> e2 (if isEqRelNum e2 e1)
      - e1 ∧ (e1 → e2) ==> e1 ∧ e2 (if ¬ e2.hasLooseBVars)
      - e1 ∧ (e2 → e1) ==> e1
      - (e1 → e2) ∧ (¬ e1 → e2) ==> e2
@@ -51,6 +54,9 @@ def optimizeAnd (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
  if exprEq op1 op2 then return op1
  if isNotExprOf op2 op1 then return ← mkPropFalse
  if isNegBoolEqOf op2 op1 then return ← mkPropFalse
+ if isNotRelNumOf op1 op2 || isNotRelNumOf op2 op1 then return ← mkPropFalse
+ if isEqRelNum op1 op2 then return op1
+ if isEqRelNum op2 op1 then return op2
  if let some r ← andImpliesReduce? op1 op2 then return r
  if let some r ← andPropReduction? op1 op2 then return r
  -- no caching at this level as optimizeAnd is called by optimizeBoolPropAnd
@@ -125,6 +131,8 @@ def orImpliesReduce? (a : Expr) (b : Expr) : TranslateEnvT (Option Expr) := do
      - e1 ∨ e2 ==> e1 (if e1 =ₚₜᵣ e2)
      - e ∨ ¬ e ==> True (classical)
      - true = e ∨ false = e ==> True
+     - e1 ∨ e2 ==> True (if isNotRelNumOf e1 e2 ∨ isNotRelNumOf e2 e1)
+     - a < b ∨ ¬ (a = b) | ¬ (a = b) ∨ a < b ==> ¬ (a = b) (if Type(a) ∈ [Int, Nat])
      - e1 ∨ (e1 → e2) ==> True
      - e1 ∨ (e2 → e1) ==> (e2 → e1)
      - e1 ∨ e2 ==> True (if e1 := _ ∈ hypothesisContext.hypothesisMap)
@@ -143,8 +151,11 @@ def optimizeOr (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
  if let Expr.const ``False _ := op1 then return op2
  if let Expr.const ``True _ := op1 then return op1
  if exprEq op1 op2 then return op1
- if isNotExprOf op2 op1 then return (← mkPropTrue)
- if isNegBoolEqOf op2 op1 then return (← mkPropTrue)
+ if isNotExprOf op2 op1 then return ← mkPropTrue
+ if isNegBoolEqOf op2 op1 then return ← mkPropTrue
+ if isNotRelNumOf op1 op2 || isNotRelNumOf op2 op1 then return ← mkPropTrue
+ if isEqRelNum op1 op2 then return op2
+ if isEqRelNum op2 op1 then return op1
  if let some r ← orImpliesReduce? op1 op2 then return r
  if let some r ← orPropReduction? op1 op2 then return r
  -- no caching at this level as optimizeOr is called by optimizeBoolPropOr
@@ -154,11 +165,15 @@ def optimizeOr (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
 /-- Normalize `p ↔ p` to `p → q ∧ p → q`
     An error is triggered when args.size ≠ 2 (i.e., only fully applied `↔` expected at this stage)
 -/
-def optimizeIff (args : Array Expr) : TranslateEnvT Expr := do
+def optimizeIff (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
  if args.size != 2 then throwEnvError "optimizeIff: exactly two arguments expected"
  let op1 := args[0]!
  let op2 := args[1]!
- setRestart
- mkApp2Expr (← mkPropAndOp) (← mkImpliesExpr op1 op2) (← mkImpliesExpr op2 op1)
+ if ← isNormalizeOnly then
+   -- keep iff when normalize only flag is set
+   mkApp2Expr f op1 op2
+ else
+   setRestart
+   mkApp2Expr (← mkPropAndOp) (← mkImpliesExpr op1 op2) (← mkImpliesExpr op2 op1)
 
 end Blaster.Optimize

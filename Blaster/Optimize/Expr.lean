@@ -368,7 +368,7 @@ def getLambdaBody (e : Expr) : Expr :=
 /-- Determine if `e` is a boolean `not` expression and return its corresponding argument.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def boolNot? (e: Expr) : Option Expr :=
+@[always_inline, inline] def boolNot? (e : Expr) : Option Expr :=
   match e with
   | Expr.app (Expr.const ``not _) n => some n
   | _ => none
@@ -376,7 +376,7 @@ def getLambdaBody (e : Expr) : Expr :=
 /-- Determine if `e` is a boolean `and` expression and return its corresponding argument.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def boolAnd? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def boolAnd? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``and _) op1) op2 => some (op1, op2)
   | _ => none
@@ -384,7 +384,7 @@ def getLambdaBody (e : Expr) : Expr :=
 /-- Determine if `e` is a boolean `or` expression and return its corresponding argument.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def boolOr? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def boolOr? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``or _) op1) op2 => some (op1, op2)
   | _ => none
@@ -468,10 +468,10 @@ def isNamedPatternExpr (e : Expr) : Bool :=
 /-- Determine if `e` is an boolean `==` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def beq? (e : Expr) : Option (Expr × Expr × Expr × Expr) :=
+@[always_inline, inline] def beq? (e : Expr) : Option (List Level × Expr × Expr × Expr × Expr) :=
   match e with
-  | Expr.app (Expr.app (Expr.app (Expr.app (Expr.const ``BEq.beq _) psort) pdecide) e1) e2 =>
-      some (psort, pdecide, e1, e2)
+  | Expr.app (Expr.app (Expr.app (Expr.app (Expr.const ``BEq.beq u) psort) pdecide) e1) e2 =>
+      some (u, psort, pdecide, e1, e2)
   | _ => none
 
 
@@ -666,7 +666,7 @@ def isNatAddExpr (e : Expr) : Bool :=
 /-- Return `true` if `e := Nat.sub e1 e2`. Otherwise return `false`.
     Note that `true` is returned only when e is a fully applied `Nat.sub expression.
 -/
-def isNatSubExpr (e: Expr) : Bool :=
+def isNatSubExpr (e : Expr) : Bool :=
   match e with
   | Expr.app (Expr.app (Expr.const ``Nat.sub _) _) _ => true
   | _ => false
@@ -683,7 +683,7 @@ def isNatPowExpr (e : Expr) : Bool :=
 /-- Determine if `e` is a `Nat.mul` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def natMul? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def natMul? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``Nat.mul _) op1) op2 => some (op1, op2)
   | _ => none
@@ -691,7 +691,7 @@ def isNatPowExpr (e : Expr) : Bool :=
 /-- Determine if `e` is a `Nat.add` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def natAdd? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def natAdd? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``Nat.add _) op1) op2 => some (op1, op2)
   | _ => none
@@ -700,7 +700,7 @@ def isNatPowExpr (e : Expr) : Bool :=
 /-- Determine if `e` is a `Nat.sub` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def natSub? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def natSub? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``Nat.sub _) op1) op2 => some (op1, op2)
   | _ => none
@@ -709,9 +709,17 @@ def isNatPowExpr (e : Expr) : Bool :=
 /-- Determine if `e` is a `Nat.pow` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def natPow? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def natPow? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``Nat.pow _) op1) op2 => some (op1, op2)
+  | _ => none
+
+/-- Determine if `e` is a `Nat.log2` expression and return its corresponding argument.
+    Otherwise return `none`.
+-/
+@[always_inline, inline] def natLog2? (e : Expr) : Option Expr :=
+  match e with
+  | Expr.app (Expr.const ``Nat.log2 _) op => some op
   | _ => none
 
 
@@ -734,7 +742,7 @@ def isNatPowExpr (e : Expr) : Bool :=
 /-- Determine if `e` is a `Int.add` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def intAdd? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def intAdd? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``Int.add _) op1) op2 => some (op1, op2)
   | _ => none
@@ -742,7 +750,7 @@ def isNatPowExpr (e : Expr) : Bool :=
 /-- Determine if `e` is a `Int.mul` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def intMul? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def intMul? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``Int.mul _) op1) op2 => some (op1, op2)
   | _ => none
@@ -750,7 +758,7 @@ def isNatPowExpr (e : Expr) : Bool :=
 /-- Determine if `e` is a `Int.pow` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def intPow? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def intPow? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``Int.pow _) op1) op2 => some (op1, op2)
   | _ => none
@@ -758,10 +766,17 @@ def isNatPowExpr (e : Expr) : Bool :=
 /-- Determine if `e` is a `Int.tdiv` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def intTDiv? (e: Expr) : Option (Expr × Expr) :=
+@[always_inline, inline] def intTDiv? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | Expr.app (Expr.app (Expr.const ``Int.tdiv _) op1) op2 => some (op1, op2)
   | _ => none
+
+
+/-- Determine if `e` is `Int.ofNat` expression and return its corresponding argument. -/
+@[always_inline, inline] def isIntOfNat (e : Expr) : Bool :=
+  match e with
+  | Expr.app (Expr.const ``Int.ofNat _) _ => true
+  | _ => false
 
 /-- Return `true` when `e1 := -ne ∧ ne =ₚₜᵣ e2`. Otherwise `false`.
  -/
@@ -801,10 +816,10 @@ def isIntPowExpr (e : Expr) : Bool :=
 /-- Determine if `e` is an `Blaster.dite'` expression and return its corresponding arguments.
     Otherwise return `none`.
 -/
-@[always_inline, inline] def dite'? (e : Expr) : Option (Expr × Expr × Expr × Expr) :=
+@[always_inline, inline] def dite'? (e : Expr) : Option (List Level × Expr × Expr × Expr × Expr) :=
   match e with
-  | Expr.app (Expr.app (Expr.app (Expr.app (Expr.const ``Blaster.dite' _) psort) pcond) e1) e2 =>
-      some (psort, pcond, e1, e2)
+  | Expr.app (Expr.app (Expr.app (Expr.app (Expr.const ``Blaster.dite' u) psort) pcond) e1) e2 =>
+      some (u, psort, pcond, e1, e2)
   | _ => none
 
 /-- Return `true` only when `e := Expr.const ``Blaster.dite' _`
@@ -852,6 +867,58 @@ def isIntValue? (e : Expr) : Option Int :=
         | _ => none
     | none => none
   | _ => none
+
+/-- Return `true` when one of the following conditions is satisfied:
+     - e1 := 0 < a ∧ e2 := 0 = a ∧ Type(a) = Nat
+     - e1 := N < a ∧ e2 := a < N + 1 ∧ Type(a) ∈ [Int, Nat]
+-/
+def isNotRelNumOf (e1 e2 : Expr) : Bool :=
+ if let some (Expr.const n _, _inst, op1, op2) := lt? e1 then
+  match n with
+  | ``Nat =>
+       match isNatValue? op1 with
+       | some 0 =>
+            if let some (_psort, op1', op2') := eq? e2 then
+               if let some 0 := isNatValue? op1' then
+                 exprEq op2 op2'
+               else false
+            else false
+       | some n1 =>
+            if let some (Expr.const ``Nat _, _inst, op1', op2') := lt? e2 then
+              if let some n2 := isNatValue? op2' then
+                exprEq op2 op1' && n1 + 1 == n2
+              else false
+            else false
+       | _ => false
+  | ``Int =>
+       if let some n1 := isIntValue? op1 then
+         if let some (Expr.const ``Int _, _inst, op1', op2') := lt? e2 then
+           if let some n2 := isIntValue? op2' then
+             exprEq op2 op1' && n1 + 1 == n2
+           else false
+         else false
+       else false
+  | _ => false
+ else false
+
+/-- Return `true` when the following conditions are satisfied:
+     - e1 := a < b
+     - e2 := ¬ (a = b) ∨ e2 := ¬ (b = a)
+     - Type(a) ∈ [Int, Nat]
+-/
+def isEqRelNum (e1 e2 : Expr) : Bool :=
+ if let some (Expr.const n _, _inst, op1, op2) := lt? e1 then
+  match n with
+  | ``Nat
+  | ``Int =>
+       if let some ne := propNot? e2 then
+          if let some (_psort, op1', op2') := eq? ne then
+            (exprEq op1 op1' && exprEq op2 op2') ||
+            (exprEq op1 op2' && exprEq op2 op1')
+          else false
+       else false
+  | _ => false
+ else false
 
 def isDependentLambda (e : Expr) : Bool :=
   match e with
