@@ -627,4 +627,12 @@ def mkOptionExpr (t : Expr) (u : List Level) (m : Option Expr) : TranslateEnvT E
   | none => mkAppExpr (← mkExpr (mkConst ``Option.none u)) t
   | some r => mkApp2Expr (← mkExpr (mkConst ``Option.some u)) t r
 
+/-- Non-caching `Option.none α` / `Option.some α r` (the proof-emission counterpart of
+    `mkOptionExpr`, which writes the optimizer's hash-cons cache). -/
+@[always_inline, inline]
+def mkOption (t : Expr) (u : List Level) (m : Option Expr) : Expr :=
+  match m with
+  | none   => mkApp  (mkConst ``Option.none u) t
+  | some r => mkApp2 (mkConst ``Option.some u) t r
+
 end Blaster.Optimize

@@ -126,7 +126,7 @@ variable (α : Type) (a : α) (xs : List α) (n m i : Nat) (x : Nat)
 #testOptimize [ "ListReplicateReduce_3", proof ] List.reverse (List.replicate 2 a) ===> [a, a]
 
 -- List.length (List.replicate (n + 2) a) ===> 2 + List.length (List.replicate n a)
-#testOptimize [ "ListReplicateReduce_4" ] (norm-result: 1) List.length (List.replicate (n + 2) a) ===>
+#testOptimize [ "ListReplicateReduce_4", proof ] (norm-result: 1) List.length (List.replicate (n + 2) a) ===>
   Nat.add 2 (List.length (List.replicate n a))
 
 -- (List.replicate (n + 2) a)[1]? ===> some a
@@ -137,7 +137,7 @@ variable (α : Type) (a : α) (xs : List α) (n m i : Nat) (x : Nat)
   List.get?Internal (List.replicate n a) 1
 
 -- (List.replicate (n + 1) a)[i]? ===> sif 0 = i then some a else List.get?Internal (List.replicate n a) (i - 1)
-#testOptimize [ "ListReplicateReduce_7" ] (norm-result: 1) (List.replicate (n + 1) a)[i]? ===>
+#testOptimize [ "ListReplicateReduce_7", proof ] (norm-result: 1) (List.replicate (n + 1) a)[i]? ===>
   Blaster.dite' (0 = i) (fun _ => some a) (fun _ => List.get?Internal (List.replicate n a) (Nat.sub i 1))
 
 -- List.take 1 (List.replicate (n + 2) a) ===> [a]
