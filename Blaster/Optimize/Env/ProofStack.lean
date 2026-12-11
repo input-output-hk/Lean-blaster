@@ -43,14 +43,21 @@ def shrinkProofStack (n : Nat) : TranslateEnvT Unit :=
     if p.optimizeRecFunBody then { p with localProofStack := p.localProofStack.shrink n }
     else { p with proofStack := p.proofStack.shrink n }
 
+/-- Push the rewrite `e = r`, proved by `pf`, whose type must be definitionally equal to `e = r`,
+    so the kernel accepts `id (e = r) pf` and the replay reads the statement `e = r` off the
+    ascribed type. `pushFoldStep` is the `pf := Eq.refl r` case. -/
+@[always_inline, inline]
+def pushEqStep (lvl : Level) (t e r pf : Expr) : TranslateEnvT Unit :=
+  pushProofStep (.rewrite (mkApp2 (mkConst ``id [levelZero])
+    (mkApp3 (mkConst ``Eq [lvl]) t e r) pf))
+
 /-- Push the step `e = r` of type `t` when both sides are defeq, as in a constant fold where `r`
     is the literal value of the ground operation `e`. The proof is `Eq.refl r` ascribed to `e = r`
     via `id`, so the kernel checks it by evaluation and emission needs no lemma nor instance synthesis.
     `t` must live in `Type` (the optimizer's `Eq` has level one). -/
 @[always_inline, inline]
-def pushFoldStep (t e r : Expr) : TranslateEnvT Unit :=
-  pushProofStep (.rewrite (mkApp2 (mkConst ``id [levelZero])
-    (mkApp3 (mkConst ``Eq [levelOne]) t e r) (mkApp2 (mkConst ``Eq.refl [levelOne]) t r)))
+def pushFoldStep (lvl : Level) (t e r : Expr) : TranslateEnvT Unit :=
+  pushEqStep lvl t e r (mkApp2 (mkConst ``Eq.refl [levelOne]) t r)
 
 /-- Start the optimization of a recursive function body: the steps pushed until the matching
     `exitRecFunBody` go to a fresh `localProofStack`, so that they stay out of the goal's

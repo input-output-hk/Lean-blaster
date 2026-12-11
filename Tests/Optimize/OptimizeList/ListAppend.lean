@@ -102,7 +102,7 @@ variable (α : Type) (a b c d : α) (xs ys : List α) (x y : Nat)
 
 -- (a :: xs) ++ [] ===> a :: xs
 -- NOTE: reduced by rule `List.append x [] ===> x` before considering the first argument
-#testOptimize [ "ListAppendConsTail_3" ] (a :: xs) ++ ([] : List α) ===> a :: xs
+#testOptimize [ "ListAppendConsTail_3", proof ] (a :: xs) ++ ([] : List α) ===> a :: xs
 
 -- ([a] ++ xs) ++ [b] ===> a :: List.append xs [b]
 -- NOTE: the inner append is reduced to `a :: xs` before applying the rule on the outer one
