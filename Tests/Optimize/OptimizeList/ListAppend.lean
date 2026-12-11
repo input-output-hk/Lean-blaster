@@ -20,7 +20,7 @@ variable (α : Type) (a b c d : α) (xs ys : List α) (x y : Nat)
 #testOptimize [ "ListAppendNil_1", proof ] ([] : List α) ++ xs ===> xs
 
 -- xs ++ [] ===> xs
-#testOptimize [ "ListAppendNil_2" ] xs ++ ([] : List α) ===> xs
+#testOptimize [ "ListAppendNil_2", proof ] xs ++ ([] : List α) ===> xs
 
 -- [] ++ [] ===> []
 #testOptimize [ "ListAppendNil_3", proof ] ([] : List α) ++ ([] : List α) ===> ([] : List α)
@@ -33,14 +33,14 @@ variable (α : Type) (a b c d : α) (xs ys : List α) (x y : Nat)
 
 -- (xs ++ []) ++ [a] ===> List.append xs [a]
 -- NOTE: the inner append is reduced before considering the outer one
-#testOptimize [ "ListAppendNil_6" ] (xs ++ ([] : List α)) ++ [a] ===> List.append xs [a]
+#testOptimize [ "ListAppendNil_6", proof ] (xs ++ ([] : List α)) ++ [a] ===> List.append xs [a]
 
 -- List.take 0 xs ++ ys ===> ys
 -- NOTE: the list arguments are optimized before applying the rule
 #testOptimize [ "ListAppendNil_7", proof ] List.take 0 xs ++ ys ===> ys
 
 -- xs ++ [] = xs ===> True
-#testOptimize [ "ListAppendNil_8" ] xs ++ ([] : List α) = xs ===> True
+#testOptimize [ "ListAppendNil_8", proof ] xs ++ ([] : List α) = xs ===> True
 
 
 /-! Test cases for rule `List.append [e₁, e₂, ..., eₙ] x ===> (e₁ :: ... :: eₙ :: x)` with a constructor list
@@ -102,7 +102,7 @@ variable (α : Type) (a b c d : α) (xs ys : List α) (x y : Nat)
 
 -- (a :: xs) ++ [] ===> a :: xs
 -- NOTE: reduced by rule `List.append x [] ===> x` before considering the first argument
-#testOptimize [ "ListAppendConsTail_3" ] (a :: xs) ++ ([] : List α) ===> a :: xs
+#testOptimize [ "ListAppendConsTail_3", proof ] (a :: xs) ++ ([] : List α) ===> a :: xs
 
 -- ([a] ++ xs) ++ [b] ===> a :: List.append xs [b]
 -- NOTE: the inner append is reduced to `a :: xs` before applying the rule on the outer one
@@ -149,7 +149,7 @@ variable (α : Type) (a b c d : α) (xs ys : List α) (x y : Nat)
 #testOptimize [ "ListAppendReduce_1", proof ] [a] ++ xs = a :: xs ===> True
 
 -- List.length ([a] ++ xs) ===> 1 + List.length xs
-#testOptimize [ "ListAppendReduce_2" ] (norm-result: 1) List.length ([a] ++ xs) ===> Nat.add 1 (List.length xs)
+#testOptimize [ "ListAppendReduce_2", proof ] (norm-result: 1) List.length ([a] ++ xs) ===> Nat.add 1 (List.length xs)
 
 -- ([a, b] ++ xs)[1]? ===> some b
 #testOptimize [ "ListAppendReduce_3", proof ] ([a, b] ++ xs)[1]? ===> some b
