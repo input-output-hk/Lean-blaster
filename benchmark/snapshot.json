@@ -1,8 +1,8 @@
 {
   "run": {
-    "id": "47761104376",
-    "time": "2026-12-07T07:34:52+00:00",
-    "url": "https://github.com/input-output-hk/Lean-blaster/actions/runs/47761104376"
+    "id": "49224436336",
+    "time": "2026-12-14T06:09:18+00:00",
+    "url": "https://github.com/input-output-hk/Lean-blaster/actions/runs/49224436336"
   },
   "schema_version": 1,
   "statements": {
@@ -7002,7 +7002,7 @@
     },
     "blaster": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "dbf0194dc",
       "tactic": "blaster",
       "tool": "blaster",
@@ -7010,7 +7010,7 @@
     },
     "blaster (only-optimize: 1)": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "dbf0194dc",
       "tactic": "blaster (only-optimize: 1)",
       "tool": "blaster",
