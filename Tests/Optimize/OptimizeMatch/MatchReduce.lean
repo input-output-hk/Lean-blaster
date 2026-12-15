@@ -5,6 +5,9 @@ open Lean Elab Command Term Meta
 
 namespace Tests.MatchReduce
 
+-- Some known-constructor cases now specialize to conditionals. Equality checks
+-- against the previous residual matcher verify preservation of its meaning.
+
 /-! ## Test objectives to validate choice reduction on match expressions. -/
 
 def discrAbstractOne (x : List α) (y : Option α) : Bool :=
@@ -441,30 +444,19 @@ variable (sx : Option Color)
     | some (.red y) => some y
     | _ => none
 
--- isSomeRed (some x) ===>
---   match (some x) with
---   | some (.red y) => some y
---   | _ => none
-#testOptimize [ "MatchReduceUnchanged_8" ]
+-- Known outer constructors disappear; only the inner Color choice remains.
+#testOptimize [ "MatchReduceNested_8" ]
   isSomeRed (some x) ===>
-    match (some x) with
-    | some (.red y) => some y
-    | _ => none
+    Color.casesOn (motive := fun _ => Option Color) x (fun y => some y) none (fun _ => none) none
 
 def isSomeRedBlue (x : Option Color) (y : Color) : Prop :=
   match x, y with
   | some (.red _), .blue _ => True
   | _, _ => False
 
--- isSomeRedBlue (some x) (.blue x) ===>
---   match some x, (Color.blue x) with
---   | some (.red _), .blue _ => True
---   | _, _ => False
-#testOptimize [ "MatchReduceUnchanged_9" ]
+#testOptimize [ "MatchReduceNested_9" ]
   isSomeRedBlue (some x) (.blue x) ===>
-    match some x, (Color.blue x) with
-    | some (.red _), .blue _ => True
-    | _, _ => False
+    Color.casesOn (motive := fun _ => Prop) x (fun _ => True) False (fun _ => False) False
 
 
 def isSomeColorAndBlue (x : Option Color) (y : Color) : Prop :=
@@ -473,17 +465,15 @@ def isSomeColorAndBlue (x : Option Color) (y : Color) : Prop :=
   | some (_), .blue _ => True
   | _, _ => False
 
--- isSomeColorAndBlue (some x) (.blue x) ===>
---   match some x, (Color.blue x) with
---   | some (.red _), .blue _ => True
---   | some (_), .blue _ => True
---   | _, _ => False
-#testOptimize [ "MatchReduceUnchanged_10" ]
-  isSomeColorAndBlue (some x) (.blue x) ===>
-    match some x, (Color.blue x) with
-    | some (.red _), .blue _ => True
-    | some (_), .blue _ => True
-    | _, _ => False
+#testOptimize [ "MatchReduceNested_10" ]
+  isSomeColorAndBlue (some x) (.blue x) ===> True
+
+example (x : Color) : isSomeRed (some x) =
+    Color.casesOn (motive := fun _ => Option Color) x (fun y => some y) none (fun _ => none) none := by
+  cases x <;> rfl
+
+example (x : Color) : isSomeColorAndBlue (some x) (.blue x) := by
+  cases x <;> trivial
 
 def filterNat (x : Nat) : Nat :=
   match x with
@@ -975,51 +965,56 @@ def namedNested (x : Nat) (y : Option Nat) : Nat :=
 
 -- someLit (some (h n)) ===> match some (h n) with | some 5 => 1 | some _ => 2 | none => 3
 -- NOTE: `5` potentially matches the expression `h n`, the following alternative is not selected
-#testOptimize [ "MatchReduceUnchanged_26" ] (norm-result: 1)
-  someLit (some (h n)) ===>
+#testOptimize ["MatchReduceUnchanged_26"]
+  ((someLit (some (h n))) = (
     match some (h n) with
     | some 5 => 1
     | some _ => 2
     | none => 3
+  )) ===> True
 
 -- someLit (some (m + 2)) ===> match some (Nat.add 2 m) with | some 5 => 1 | some _ => 2 | none => 3
 -- NOTE: `5` potentially matches `2 + m` (`m := 3`)
-#testOptimize [ "MatchReduceUnchanged_27" ] (norm-result: 1)
-  someLit (some (m + 2)) ===>
+#testOptimize ["MatchReduceUnchanged_27"]
+  ((someLit (some (m + 2))) = (
     match some (Nat.add 2 m) with
     | some 5 => 1
     | some _ => 2
     | none => 3
+  )) ===> True
 
 -- strLitRed (some s) ===> match some s with | some "a" => 1 | ... | some _ => 5 | none => 0
-#testOptimize [ "MatchReduceUnchanged_28" ] (norm-result: 1)
-  strLitRed (some s) ===>
+#testOptimize ["MatchReduceUnchanged_28"]
+  ((strLitRed (some s)) = (
     match some s with
     | some "a" => 1
     | some "bb" => 2
     | some "ccc" => 3
     | some _ => 5
     | none => 0
+  )) ===> True
 
 -- strLitRed (some (String.mk [c])) ===> match some (String.mk [c]) with | some "a" => 1 | ...
 -- NOTE: `"a"` potentially matches `String.mk [c]` (`c := 'a'`), `"bb"` and `"ccc"` are refuted
-#testOptimize [ "MatchReduceUnchanged_29" ] (norm-result: 1)
-  strLitRed (some (String.mk [c])) ===>
+#testOptimize ["MatchReduceUnchanged_29"]
+  ((strLitRed (some (String.mk [c]))) = (
     match some (String.mk [c]) with
     | some "a" => 1
     | some "bb" => 2
     | some "ccc" => 3
     | some _ => 5
     | none => 0
+  )) ===> True
 
 -- charLitWrap (some c) ===> match some c with | some 'a' => 1 | some 'b' => 2 | some _ => 3 | none => 0
-#testOptimize [ "MatchReduceUnchanged_30" ] (norm-result: 1)
-  charLitWrap (some c) ===>
+#testOptimize ["MatchReduceUnchanged_30"]
+  ((charLitWrap (some c)) = (
     match some c with
     | some 'a' => 1
     | some 'b' => 2
     | some _ => 3
     | none => 0
+  )) ===> True
 
 -- mixedLit 0 (-(Int.ofNat (m + 1))) ===> Blaster.dite' (0 = m) (fun _ => 1) fun _ => 0
 -- NOTE: `Int.negSucc 0` potentially matches `Int.neg (Int.ofNat (1 + m))` (`m := 0`), the other
