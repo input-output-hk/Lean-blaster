@@ -13,9 +13,7 @@ def callOptimize (sOpts : BlasterOptions) (stx : Syntax) :
     TermElabM (Expr × Expr × Blaster.Optimize.TranslateEnv) :=
   withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) $ do
     let inputExpr ← parseTerm stx
-    let (optimized, env) ← Blaster.Optimize.command sOpts inputExpr
-    -- `command` rewinds the name generator, the replay must not reuse the optimizer's names
-    setNGen { namePrefix := ← mkFreshId }
+    let (optimized, env) ← Blaster.Tactic.optimizeForReplay sOpts inputExpr
     return (inputExpr, optimized, env)
 
 /-! ## Definition of #testOptimize command to write unit test for Blaster.optimize

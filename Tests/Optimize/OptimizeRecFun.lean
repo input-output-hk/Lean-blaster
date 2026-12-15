@@ -15,16 +15,14 @@ def powerN (a : Int) (n : Nat) : Int :=
   | Nat.zero => 1
   | Nat.succ n' => a * powerN a n'
 
--- NOTE: no proof flag on NormRecFun_1 and NormRecFun_2, the equivalence of the two recursive
--- functions has no proof step (Milestone 3)
 -- ∀ (x : Int) (n : Nat), powerN x n = Int.pow x n ===> True
 -- NOTE: Equivalence detection with opaque function
-#testOptimize [ "NormRecFun_1" ] ∀ (x : Int) (n : Nat), powerN x n = Int.pow x n ===> True
+#testOptimize [ "NormRecFun_1", proof ] ∀ (x : Int) (n : Nat), powerN x n = Int.pow x n ===> True
 
 
 -- ∀ (x : Int) (n : Nat), x ^ n = powerN x n ===> True
 -- NOTE: Equivalence detection with opaque function
-#testOptimize [ "NormRecFun_2" ] ∀ (x : Int) (n : Nat), x ^ n = powerN x n ===> True
+#testOptimize [ "NormRecFun_2", proof ] ∀ (x : Int) (n : Nat), x ^ n = powerN x n ===> True
 
 def addNat (a : Nat) (b : Nat) : Nat :=
  match a, b with
@@ -33,13 +31,11 @@ def addNat (a : Nat) (b : Nat) : Nat :=
 
 -- ∀ (x y : Nat), addNat x y = x + y ===> True
 -- NOTE: Equivalence detection with opaque function
--- NOTE: no proof flag, the equivalence of the two recursive functions has no proof step (Milestone 3)
-#testOptimize [ "NormRecFun_3" ] ∀ (x y : Nat), addNat x y = x + y ===> True
+#testOptimize [ "NormRecFun_3", proof ] ∀ (x y : Nat), addNat x y = x + y ===> True
 
 -- ∀ (x y : Nat), x + y = addNat x y = ===> True
 -- NOTE: Equivalence detection with opaque function
--- NOTE: no proof flag, the equivalence of the two recursive functions has no proof step (Milestone 3)
-#testOptimize [ "NormRecFun_4" ] ∀ (x y : Nat), x + y = addNat x y ===> True
+#testOptimize [ "NormRecFun_4", proof ] ∀ (x y : Nat), x + y = addNat x y ===> True
 
 
 def listNatBeq (xs : List Nat) (ys : List Nat) : Bool :=
@@ -51,13 +47,13 @@ def listNatBeq (xs : List Nat) (ys : List Nat) : Bool :=
 -- ∀ (xs ys : List Nat), (List.beq xs ys) = listNatBeq xs ys ===> True
 -- NOTE: Equivalence detection between polymorphic and non-polymorphic function
 -- NOTE: Also validates structural equivalence on match expresssions.
-#testOptimize [ "NormRecFun_5" ] ∀ (xs ys : List Nat), (List.beq xs ys) = listNatBeq xs ys ===> True
+#testOptimize [ "NormRecFun_5", proof ] ∀ (xs ys : List Nat), (List.beq xs ys) = listNatBeq xs ys ===> True
 
 
 -- ∀ (xs ys : List Nat), listNatBeq xs ys = (xs == ys) ===> True
 -- NOTE: Equivalence detection between polymorphic and non-polymorphic function.
 -- NOTE: Also validates structural equivalence on match expresssions.
-#testOptimize [ "NormRecFun_6" ] ∀ (xs ys : List Nat), listNatBeq xs ys = (xs == ys) ===> True
+#testOptimize [ "NormRecFun_6", proof ] ∀ (xs ys : List Nat), listNatBeq xs ys = (xs == ys) ===> True
 
 
 def listPolyBeq [BEq α] (xs : List α) (ys : List α) : Bool :=
@@ -69,22 +65,22 @@ def listPolyBeq [BEq α] (xs : List α) (ys : List α) : Bool :=
 
 -- ∀ (α : Type) (xs ys : List α), [BEq α] → (List.beq xs ys) = listPolyBeq xs ys ===> True
 -- NOTE: Equivalence detection between two polymorphic functions
-#testOptimize [ "NormRecFun_7" ]
+#testOptimize [ "NormRecFun_7", proof ]
   ∀ (α : Type) (xs ys : List α), [BEq α] → (List.beq xs ys) = listPolyBeq xs ys ===> True
 
 -- ∀ (α : Type) (xs ys : List α), [BEq α] → listPolyBeq xs ys = (xs == ys) ===> True
 -- NOTE: Equivalence detection between two polymorphic functions
-#testOptimize [ "NormRecFun_8" ]
+#testOptimize [ "NormRecFun_8", proof ]
   ∀ (α : Type) (xs ys : List α), [BEq α] → listPolyBeq xs ys = (xs == ys) ===> True
 
 -- ∀ (xs ys : List Nat), listPolyBeq xs ys = (xs == ys) ===> True
 -- NOTE: Equivalence between two instantiated polymorphic functions
-#testOptimize [ "NormRecFun_9" ] ∀ (xs ys : List Nat), listPolyBeq xs ys = (xs == ys) ===> True
+#testOptimize [ "NormRecFun_9", proof ] ∀ (xs ys : List Nat), listPolyBeq xs ys = (xs == ys) ===> True
 
 
 -- ∀ (a b : List Int) (c d : List Nat), (listPolyBeq a b) = (listPolyBeq c d) → (a == b) = (c == d) ===> True
 -- NOTE: Equivalence between two instantiated polymorphic functions resulting to same expression.
-#testOptimize [ "NormRecFun_10" ]
+#testOptimize [ "NormRecFun_10", proof ]
   ∀ (a b : List Int) (c d : List Nat), (listPolyBeq a b) = (listPolyBeq c d) → (a == b) = (c == d) ===> True
 
 
@@ -103,24 +99,22 @@ def powerNat (a : Nat) (n : Nat) : Nat :=
   | Nat.succ n' => mulAlias a (powerNat a n') -- commutativity detected when mulNat is replaced with Nat.mul
 
 
--- NOTE: no proof flag on NormRecFun_11 to NormRecFun_13, the equivalence of the two recursive
--- functions has no proof step (Milestone 3)
 -- ∀ (x y : Nat), powerNat x y = Nat.pow x y ===> True
 -- NOTE: Equivalence detection between nested opaque functions (i.e., here 3 nested level)
 -- NOTE: Also ensures that non-recursive function are inlined.
-#testOptimize [ "NormRecFun_11" ] ∀ (x y : Nat), powerNat x y = Nat.pow x y ===> True
+#testOptimize [ "NormRecFun_11", proof ] ∀ (x y : Nat), powerNat x y = Nat.pow x y ===> True
 
 -- ∀ (x y : Nat), x ^ y = powerNat x y ===> True
 -- NOTE: Equivalence detection between nested opaque function (i.e., here 3 nested level)
 -- NOTE: Also ensures that non-recursive function are inlined.
-#testOptimize [ "NormRecFun_12" ] ∀ (x y : Nat), x ^ y = powerNat x y ===> True
+#testOptimize [ "NormRecFun_12", proof ] ∀ (x y : Nat), x ^ y = powerNat x y ===> True
 
 
 -- ∀ (x y : Nat), powerNat y x + Nat.pow x y = Nat.pow y x + powerNat x y ===> True
 -- NOTE: Equivalence detection between nested opaque function (i.e., here 3 nested level)
 -- NOTE: Also ensures that structural equivalence is properly performed when
 -- a recursive function is referenced more than once (i.e., proper use of instance cache)
-#testOptimize [ "NormRecFun_13" ]
+#testOptimize [ "NormRecFun_13", proof ]
   ∀ (x y : Nat), powerNat y x + Nat.pow x y = Nat.pow y x + powerNat x y ===> True
 
 -- ∀ (x y : Nat), if x < y then powerNat y x else powerNat x y < Nat.pow x y ===>
@@ -132,7 +126,7 @@ def powerNat (a : Nat) (n : Nat) : Nat :=
 -- NOTE: Equivalence detection between nested opaque function (i.e., here 3 nested level)
 -- NOTE: Also ensures that structural equivalence is properly performed when
 -- a recursive function is referenced more than once (i.e., proper use of instance cache)
-#testOptimize [ "NormRecFun_14" ]
+#testOptimize [ "NormRecFun_14", proof ]
   ∀ (x y : Nat), (if x < y then powerNat y x else powerNat x y) < Nat.pow x y ===>
   ∀ (x y : Nat),
     (Blaster.dite'
@@ -151,7 +145,7 @@ def eqNat (a : Nat) (b : Nat) : Bool :=
 -- NOTE: Equivalence detection with opaque function
 -- NOTE: Also verify effect of normalization performed on Nat.beq in recursive definition,
 -- i.e., `Nat.beq x y ===> x == y`
-#testOptimize [ "NormRecFun_15" ] ∀ (x y : Nat), Nat.beq x y = eqNat x y ===> True
+#testOptimize [ "NormRecFun_15", proof ] ∀ (x y : Nat), Nat.beq x y = eqNat x y ===> True
 
 
 -- ∀ (c : Bool) (x y : Nat), if c then Nat.beq x y else eqNat y x ===>
@@ -160,14 +154,14 @@ def eqNat (a : Nat) (b : Nat) : Bool :=
 -- NOTE: Also verify effect of normalization performed on Nat.beq in recursive definition,
 -- i.e., `Nat.beq x y ===> x == y`
 -- NOTE: `true = (x == y) ===> x = y`
-#testOptimize [ "NormRecFun_16" ]
+#testOptimize [ "NormRecFun_16", proof ]
   ∀ (c : Bool) (x y : Nat), if c then Nat.beq x y else eqNat y x ===>
   ∀ (x y : Nat), x = y
 
 -- (∀ (α : Type) (xs ys : List α), [BEq α] → (List.beq xs ys)) →
 -- (∀ (β : Type) (xs ys : List β), [BEq β] → (listPolyBeq xs ys))
 -- NOTE: Ensures that equivalence can be detected between polymorphic instances
-#testOptimize [ "NormRecFun_17" ]
+#testOptimize [ "NormRecFun_17", proof ]
   (∀ (α : Type) (xs ys : List α), [BEq α] → (List.beq xs ys)) →
   (∀ (β : Type) (xs ys : List β), [BEq β] → (listPolyBeq xs ys)) ===> True
 
@@ -196,7 +190,7 @@ def isWellFormedBetaNat
 -- (∀ (β : Type) (xs : List β) (ys : List Nat) (xThreshold : β) (natThreshold : Nat),
 --  [LE β] → [DecidableRel (@LE.le β _)] → (isWellFormedBetaNat xs ys xThreshold natThreshold)) ===> True
 -- NOTE: Ensures that equivalence can be detected for partially instantiated polymorphic functions
-#testOptimize [ "NormRecFun_18" ]
+#testOptimize [ "NormRecFun_18", proof ]
   (∀ (α : Type) (xs : List α) (ys : List Nat) (xThreshold : α) (natThreshold : Nat),
      [LE α] → [DecidableRel (@LE.le α _)] → (isWellFormed xs ys xThreshold natThreshold)) →
   (∀ (β : Type) (xs : List β) (ys : List Nat) (xThreshold : β) (natThreshold : Nat),
@@ -215,7 +209,7 @@ def isWellFormedAlphaNat
 -- (∀ (α : Type) (xs ys : List α), [BEq α] → (List.beq xs ys)) →
 -- (∀ (β : Type) (xs ys : List β), [BEq β] → (listPolyBeq xs ys))
 -- NOTE: Ensures that equivalence can be detected for partially instantiated polymorphic functions
-#testOptimize [ "NormRecFun_19" ]
+#testOptimize [ "NormRecFun_19", proof ]
   (∀ (α : Type) (xs : List Nat) (ys : List α) (yThreshold : α) (natThreshold : Nat),
     [LE α] → [DecidableRel (@LE.le α _)] → (isWellFormed xs ys natThreshold yThreshold)) →
   (∀ (β : Type) (xs : List Nat) (ys : List β) (yThreshold : β) (natThreshold : Nat),
@@ -224,7 +218,7 @@ def isWellFormedAlphaNat
 
 -- (∀ (x : Int) (n : Nat), powerN x n > x) →
 -- (∀ (y : Int) (m : Nat), Int.pow y m > y) ===> True
-#testOptimize [ "NormRecFun_20" ]
+#testOptimize [ "NormRecFun_20", proof ]
   (∀ (x : Int) (n : Nat), powerN x n > x) → (∀ (y : Int) (m : Nat), Int.pow y m > y) ===> True
 
 -- (∀ (x y : Nat), addNat x y ≥ x) → (∀ (n m : Nat), n + m ≥ n) ===> True
@@ -236,10 +230,10 @@ def subNat (a : Nat) (b : Nat) : Nat :=
   else Nat.pred (subNat a (Nat.pred b))
 
 -- (∀ (x y : Nat), subNat x y ≤ x) → (∀ (n m : Nat), n - m ≤ n) ===> True
-#testOptimize [ "NormRecFun_22" ] (∀ (x y : Nat), subNat x y ≤ x) → (∀ (n m : Nat), n - m ≤ n) ===> True
+#testOptimize [ "NormRecFun_22", proof ] (∀ (x y : Nat), subNat x y ≤ x) → (∀ (n m : Nat), n - m ≤ n) ===> True
 
 -- (∀ (x y : Nat), y > 0 → mulAlias x y ≥ x) → (∀ (n m : Nat), m > 0 → n * m ≥ n) ===> True
-#testOptimize [ "NormRecFun_23" ]
+#testOptimize [ "NormRecFun_23", proof ]
   (∀ (x y : Nat), y > 0 → mulAlias x y ≥ x) → (∀ (n m : Nat), m > 0 → n * m ≥ n) ===> True
 
 
@@ -272,7 +266,7 @@ def bleNat (x : Nat) (y : Nat) : Bool :=
   (∀ (x y : Nat), x = y → bleNat x y) → (∀ (n m : Nat), n = m → n ≤ m) ===> True
 
 -- (∀ (x y : Nat), powerNat x y ≥ x) → (∀ (n m : Nat), n ^ m ≥ n) ===> True
-#testOptimize [ "NormRecFun_27" ]
+#testOptimize [ "NormRecFun_27", proof ]
   (∀ (x y : Nat), powerNat x y ≥ x) → (∀ (n m : Nat), n ^ m ≥ n) ===> True
 
 
@@ -282,7 +276,7 @@ def bleNat (x : Nat) (y : Nat) : Bool :=
 -- ∀ (w : Nat) (x y : List Nat),
 --  Blaster.dite' (x = y) (fun _h : x = y => List.length x) (fun _h : ¬ (x = y) => List.length y) < w →
 --  Blaster.dite' (x = y) (fun _h : x = y => List.length y) (fun _h : ¬ (x = y) => List.length x) < w
-#testOptimize [ "NormRecFun_26" ]
+#testOptimize [ "NormRecFun_26", proof ]
   ∀ (w : Nat) (x y : List Nat),
     (if x == y then List.length x else List.length y) < w →
     (if listPolyBeq y x then List.length y else List.length x) < w ===>
@@ -304,7 +298,7 @@ def bleNat (x : Nat) (y : Nat) : Bool :=
 --     (fun _h : ¬ c = listPolyBeq x y => List.length x) < w
 -- NOTE: It currenlty not possible to replace listPolyBeq with BEq.beq
 -- especially when listPolyBEq is encountered first during optimization
-#testOptimize [ "NormRecRun_27" ]
+#testOptimize [ "NormRecRun_27", proof ]
   ∀ (w : Nat) (c : Bool) (x y : List Nat),
     (if c = listPolyBeq y x then List.length x else List.length y) < w →
     (if c = (x == y) then List.length y else List.length x) < w ===>
@@ -332,15 +326,15 @@ def listLengthTwo : List (Either Nat Int) → Nat
   | _ :: as => 1 + listLengthTwo as
 
 -- ∀ (xs : List (Either Nat Int)), listLengthTwo xs = listLengthOne xs ===> True
-#testOptimize [ "NormRecFun_28" ]
+#testOptimize [ "NormRecFun_28", proof ]
 ∀ (xs : List (Either Nat Int)), listLengthTwo xs = listLengthOne xs ===> True
 
 -- ∀ (xs : List (Either Nat Int)), listLengthTwo xs = List.length xs ===> True
-#testOptimize [ "NormRecFun_29" ]
+#testOptimize [ "NormRecFun_29", proof ]
 ∀ (xs : List (Either Nat Int)), listLengthTwo xs = List.length xs ===> True
 
 -- ∀ (xs : List (Either Nat Int)), listLengthOne xs = List.length xs ===> True
-#testOptimize [ "NormRecFun_30" ]
+#testOptimize [ "NormRecFun_30", proof ]
 ∀ (xs : List (Either Nat Int)), listLengthOne xs = List.length xs ===> True
 
 
@@ -355,7 +349,7 @@ def leNat (a : Nat) (b : Nat) : Bool :=
 -- NOTE: Equivalence detection with opaque function
 -- NOTE: Also verify effect of normalization performed on Nat.ble in recursive definition,
 -- i.e., `Nat.ble x y ===> decide (x ≤ y)`
-#testOptimize [ "NormRecFun_31" ] ∀ (x y : Nat), Nat.ble x y = leNat x y ===> True
+#testOptimize [ "NormRecFun_31", proof ] ∀ (x y : Nat), Nat.ble x y = leNat x y ===> True
 
 
 -- ∀ (c : Bool) (x y : Nat), if c then Nat.ble x y else leNat y x ===>
@@ -364,9 +358,21 @@ def leNat (a : Nat) (b : Nat) : Bool :=
 -- NOTE: Also verify effect of normalization performed on Nat.beq in recursive definition,
 -- i.e., `Nat.ble x y ===> decide (x ≤ y)`
 -- NOTE: `true = decide (x ≤ y) ===> x ≤ y`
-#testOptimize [ "NormRecFun_32" ]
+#testOptimize [ "NormRecFun_32", proof ]
   ∀ (c : Bool) (x y : Nat), if c then Nat.ble x y else leNat x y ===>
   ∀ (x y : Nat), ¬ y < x
+
+-- ∀ (x y : Nat), addNat (x * y) (y + 1) = x * y + (y + 1) ===> True
+-- NOTE: Equivalence detection on an application whose arguments are not variables
+#testOptimize [ "NormRecFun_33", proof ] ∀ (x y : Nat), addNat (x * y) (y + 1) = x * y + (y + 1) ===> True
+
+-- ∀ (α : Type u) (β : Type v) (xs ys : List α) (zs ws : List β), [BEq α] → [BEq β] →
+--   listPolyBeq xs ys = (xs == ys) ∧ listPolyBeq zs ws = (zs == ws) ===> True
+-- NOTE: Equivalence detection on the same function at two universes
+universe u v in
+#testOptimize [ "NormRecFun_34", proof ]
+  ∀ (α : Type u) (β : Type v) (xs ys : List α) (zs ws : List β), [BEq α] → [BEq β] →
+    listPolyBeq xs ys = (xs == ys) ∧ listPolyBeq zs ws = (zs == ws) ===> True
 
 /-! Test cases to validate when match expressions and recursive functions are NOT wrongly
     declared as equivalent.

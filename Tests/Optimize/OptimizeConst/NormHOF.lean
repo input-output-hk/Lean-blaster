@@ -89,22 +89,22 @@ def addNat (a : Nat) (b : Nat) : Nat :=
 
 -- (∀ (x : Nat) (xs : List Nat), List.foldr addNat x xs ≥ x) →
 -- ∀ (y : Nat) (ys: List Nat), List.foldr Nat.add y ys ≥ y ===> True
-#testOptimize [ "ConstRecFunArg_1" ]
+#testOptimize [ "ConstRecFunArg_1", proof ]
   (∀ (x : Nat) (xs : List Nat), List.foldr addNat x xs ≥ x) →
   ∀ (y : Nat) (ys: List Nat), List.foldr Nat.add y ys ≥ y ===> True
 
 -- ∀ (x : Nat) (xs : List Nat),
 --   List.foldr addNat x xs ≥ x → List.foldr Nat.add x xs ≥ x ===> True
-#testOptimize [ "ConstRecFunArg_2" ]
+#testOptimize [ "ConstRecFunArg_2", proof ]
   ∀ (x : Nat) (xs : List Nat), List.foldr addNat x xs ≥ x → List.foldr Nat.add x xs ≥ x ===> True
 
 -- ∀ (x : Nat) (xs : List Nat), (List.foldr addNat x xs ≥ x) = (List.foldr Nat.add x xs ≥ x) ===> True
-#testOptimize [ "ConstRecFunArg_3" ]
+#testOptimize [ "ConstRecFunArg_3", proof ]
   ∀ (x : Nat) (xs : List Nat), (List.foldr addNat x xs ≥ x) = (List.foldr Nat.add x xs ≥ x) ===> True
 
 -- ∀ (x : Nat) (xs : List Nat), List.foldr addNat x xs ≥ x ===>
 -- ∀ (x : Nat) (xs : List Nat), ¬ List.foldr Nat.add x xs < x
-#testOptimize [ "ConstRecFunArg_4" ]
+#testOptimize [ "ConstRecFunArg_4", proof ]
   ∀ (x : Nat) (xs : List Nat), List.foldr addNat x xs ≥ x ===>
   ∀ (x : Nat) (xs : List Nat), ¬ List.foldr Nat.add x xs < x
 
@@ -119,22 +119,22 @@ def mulAlias := mulNat
 
 -- (∀ (x : Nat) (xs : List Nat), List.foldr mulAlias x xs ≥ x) →
 -- ∀ (y : Nat) (ys: List Nat), List.foldr Nat.mul y ys ≥ y ===> True
-#testOptimize [ "ConstRecFunArg_5" ]
+#testOptimize [ "ConstRecFunArg_5", proof ]
   (∀ (x : Nat) (xs : List Nat), List.foldr mulAlias x xs ≥ x) →
   ∀ (y : Nat) (ys: List Nat), List.foldr Nat.mul y ys ≥ y ===> True
 
 -- ∀ (x : Nat) (xs : List Nat),
 --   List.foldr mulAlias x xs ≥ x → List.foldr Nat.mul x xs ≥ x ===> True
-#testOptimize [ "ConstRecFunArg_6" ]
+#testOptimize [ "ConstRecFunArg_6", proof ]
   ∀ (x : Nat) (xs : List Nat), List.foldr mulAlias x xs ≥ x → List.foldr Nat.mul x xs ≥ x ===> True
 
 -- ∀ (x : Nat) (xs : List Nat), (List.foldr mulAlias x xs ≥ x) = (List.foldr Nat.mul x xs ≥ x) ===> True
-#testOptimize [ "ConstRecFunArg_7" ]
+#testOptimize [ "ConstRecFunArg_7", proof ]
   ∀ (x : Nat) (xs : List Nat), (List.foldr mulAlias x xs ≥ x) = (List.foldr Nat.mul x xs ≥ x) ===> True
 
 -- ∀ (x : Nat) (xs : List Nat), List.foldr mulAlias x xs ≥ x ===>
 -- ∀ (x : Nat) (xs : List Nat), ¬ List.foldr Nat.mul x xs < x
-#testOptimize [ "ConstRecFunArg_8" ]
+#testOptimize [ "ConstRecFunArg_8", proof ]
   ∀ (x : Nat) (xs : List Nat), List.foldr mulAlias x xs ≥ x ===>
   ∀ (x : Nat) (xs : List Nat), ¬ List.foldr Nat.mul x xs < x
 
@@ -327,7 +327,7 @@ def listLength : List α → Nat
   | [] => 0
   | _ :: as => 1 + listLength as
 
-#testOptimize [ "ConstPolyFunArg_4" ]
+#testOptimize [ "ConstPolyFunArg_4", proof ]
   ∀ (α : Type) (x : Nat) (xs : List (List α)),
     List.foldr Nat.add x (List.map List.length xs) = List.foldr Nat.add x (List.map listLength xs) ===> True
 

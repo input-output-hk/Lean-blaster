@@ -103,9 +103,9 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
         freeRewriteCacheRange startCtxId (← get).optEnv.options.nextCtxId
         -- trace[Optimize.recFun] "optimized rec body for {reprStr subsInst} got {reprStr optDef}"
         let fn' ← storeRecFunDef subsInst params optDef
-        exitRecFunBody
+        let app? ← exitRecFunBody
         -- trace[Optimize.recFun] "rec function instance {reprStr subsInst} is equivalent to {reprStr fn'}"
-        match (← finalizeRecApp subsInst fn' uargs params xs) with
+        match (← finalizeRecApp app? subsInst fn' uargs params xs) with
         | Sum.inr e => return e
         | Sum.inl stack' => optimizeExprAux stack'
 
@@ -349,7 +349,7 @@ def Optimize.main (e : Expr) (applyHashCons := true) : TranslateEnvT Expr := do
       - `expr`: The expression to be optimized.
     ### Returns
       - A tuple containing the optimized expression and the optimization environment.
-    NOTE: This function is to be used only by callOptimize in package Test.
+    NOTE: This function is to be used only by `optimizeForReplay`, for the tests and the replay.
 -/
 def command (sOpts: BlasterOptions) (e : Expr) : MetaM (Expr × TranslateEnv) := do
   let env := {(default : TranslateEnv) with optEnv.options.solverOptions := sOpts}
