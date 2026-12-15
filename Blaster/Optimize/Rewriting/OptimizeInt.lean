@@ -461,13 +461,86 @@ def optimizeIntPow (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
  | some n1, some n2 => mkIntLitExpr (Int.pow n1 n2)
  | _, _ => mkApp2Expr f op1 op2
 
+/-! ### Ceiling division -/
+
+private def subOne? (e : Expr) : Option Expr := do
+ let (offset, x) ← intAdd? e
+ guard (isIntValue? offset == some (-1))
+ return x
+
+/-- Recover x from (x + d) - 1, (x - 1) + d or x + (d - 1).
+    Addition moves literals to the left and may already have folded d - 1. -/
+private def shiftedNumerator? (n d : Expr) : Option Expr := do
+ let (a, b) ← intAdd? n
+ if let some k := isIntValue? d then
+   guard (isIntValue? a == some (k - 1))
+   return b
+ if let some sum := subOne? n then
+   let (u, v) ← intAdd? sum
+   if exprEq u d then return v
+   if exprEq v d then return u
+ if exprEq a d then return ← subOne? b
+ if exprEq b d then return ← subOne? a
+ if let some x := subOne? a then
+   if exprEq x d then return b
+ if let some x := subOne? b then
+   if exprEq x d then return a
+ none
+
+/-- Normalize the negated numerator of a ceiling division. Keep differences
+    and products in the same form as subtraction and multiplication. -/
+private def negateNumerator (e : Expr) : TranslateEnvT Expr := do
+ let neg ← mkIntNegOp
+ if let some (a, b) := intAdd? e then
+   if let some x := intNeg? b then return ← mkApp2Expr (← mkIntAddOp) x (← mkAppExpr neg a)
+   if let some x := intNeg? a then return ← mkApp2Expr (← mkIntAddOp) x (← mkAppExpr neg b)
+ if let some (a, b) := intMul? e then
+   if let some x := intNeg? b then return ← mkApp2Expr (← mkIntMulOp) a x
+   if let some x := intNeg? a then return ← mkApp2Expr (← mkIntMulOp) x b
+ mkAppExpr neg e
+
+/-- A negative numerator divided by a positive denominator rounds down to
+    at most -1. This also handles a ceiling used as the next divisor. -/
+private def positiveDivisor (e : Expr) : TranslateEnvT Bool := do
+ if ← gtZeroIntInHyps e then return true
+ let some q := intNeg? e | return false
+ let some (n, d) := q.app2? ``Int.fdiv | return false
+ unless ← gtZeroIntInHyps d do return false
+ if ← ltZeroIntInHyps n then return true
+ let some (a, b) := intAdd? n | return false
+ if let some x := intNeg? b then return ← hypMapContains (← mkIntLtExpr a x)
+ if let some x := intNeg? a then return ← hypMapContains (← mkIntLtExpr b x)
+ return false
+
+/-- Apply the following simplification/normalization rules on `Int.add` and `Int.fdiv`
+    when `0 < d` is known:
+     - 1 + Int.fdiv (x - 1) d ==> -(Int.fdiv (-x) d)
+     - Int.fdiv (x + d - 1) d ==> -(Int.fdiv (-x) d)
+   The second rule also matches (x - 1) + d and x + (d - 1) in the numerator.
+   Knowing only that d ≠ 0 is insufficient.
+-/
+private def optimizeCeilDiv (e : Expr) : TranslateEnvT Expr := do
+ let some (x, d) := operands? e | return e
+ unless ← positiveDivisor d do return e
+ setRestart
+ let div ← mkApp2Expr (← mkIntFDivOp) (← negateNumerator x) d
+ mkAppExpr (← mkIntNegOp) div
+ where
+   operands? (e : Expr) : Option (Expr × Expr) := do
+     if let some (one, q) := intAdd? e then
+       guard (isIntValue? one == some 1)
+       let (n, d) ← q.app2? ``Int.fdiv
+       return (← subOne? n, d)
+     let (n, d) ← e.app2? ``Int.fdiv
+     return (← shiftedNumerator? n d, d)
+
 /-- Apply simplification/normalization rules on `Int` operators.
 -/
 @[always_inline, inline]
 def optimizeInt? (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
   let Expr.const n _ := f | return none
   match n with
-  | ``Int.add => optimizeIntAdd f args
+  | ``Int.add => optimizeCeilDiv (← optimizeIntAdd f args)
   | ``Int.mul => optimizeIntMul f args
   | ``Int.neg => optimizeIntNeg f args
   | ``Int.toNat => optimizeIntToNat f args
@@ -475,7 +548,7 @@ def optimizeInt? (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) :=
   | ``Int.emod => optimizeIntEMod f args
   | ``Int.tdiv => optimizeIntTDiv f args
   | ``Int.tmod => optimizeIntTMod f args
-  | ``Int.fdiv => optimizeIntFDiv f args
+  | ``Int.fdiv => optimizeCeilDiv (← optimizeIntFDiv f args)
   | ``Int.fmod => optimizeIntFMod f args
   | ``Int.pow => optimizeIntPow f args
   | _=> return none
