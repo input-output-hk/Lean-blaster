@@ -100,9 +100,11 @@ where
   | .const ``String.append _ => .inl (binOp ``HAppend.hAppend (mkConst ``String)
       (mkApp2 (mkConst ``instHAppendOfAppend [0]) (mkConst ``String) (mkConst ``String.instAppend)))
   -- `++` on List elaborates to `HAppend.hAppend`, the optimizer works on `List.append`
-  | Expr.app (Expr.const ``List.append u) α => .inl (binOp ``HAppend.hAppend (mkApp (mkConst ``List u) α)
-    (mkApp2 (mkConst ``instHAppendOfAppend u) (mkApp (mkConst ``List u) α)
-      (mkApp (mkConst ``List.instAppend u) α)))
+  | Expr.app (Expr.const ``List.append u) α =>
+    let lvl := u.head?.getD levelZero
+    let ls := mkApp (mkConst ``List u) α
+    .inl (mkApp4 (mkConst ``HAppend.hAppend [lvl, lvl, lvl])
+      ls ls ls (mkApp2 (mkConst ``instHAppendOfAppend u) ls (mkApp (mkConst ``List.instAppend u) α)))
   -- an unchanged node is kept, so that the result shares the subterms of `e`; the children
   -- are read off `e`, as the patterns above would rebuild the head of an application
   | .app .. => .inr (bin e e.updateApp! e.appFn! e.appArg!)
