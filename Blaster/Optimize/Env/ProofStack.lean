@@ -16,7 +16,7 @@ def modifyProofEnv (f : ProofEnv → ProofEnv) : TranslateEnvT Unit :=
 /-- Push a proof step onto the appropriate proof stack.
     When optimizing a recursive function body, steps go to `localProofStack`;
     otherwise they go to the global `proofStack`.
-    A rewrite, resolve or eta step records the binders open when it is pushed. -/
+    A rewrite, resolve, eta or recFun step records the binders open when it is pushed. -/
 @[always_inline, inline]
 def pushProofStep (step : ProofStep) : TranslateEnvT Unit :=
   modifyProofEnv fun p =>
@@ -24,6 +24,7 @@ def pushProofStep (step : ProofStep) : TranslateEnvT Unit :=
       | .rewrite pf symm _ => .rewrite pf symm p.openBinders
       | .resolve f ps n _ => .resolve f ps n p.openBinders
       | .eta f ps n _ => .eta f ps n p.openBinders
+      | .recFun l r _ => .recFun l r p.openBinders
       | s => s
     if p.optimizeRecFunBody then { p with localProofStack := p.localProofStack.push step }
     else { p with proofStack := p.proofStack.push step }
@@ -52,27 +53,29 @@ def pushFoldStep (t e r : Expr) : TranslateEnvT Unit :=
   pushProofStep (.rewrite (mkApp2 (mkConst ``id [levelZero])
     (mkApp3 (mkConst ``Eq [levelOne]) t e r) (mkApp2 (mkConst ``Eq.refl [levelOne]) t r)))
 
-/-- Start the optimization of a recursive function body: the steps pushed until the matching
-    `exitRecFunBody` go to a fresh `localProofStack`, so that they stay out of the goal's
+/-- Start the optimization of the body of the recursive function applied in `app`: the steps
+    pushed until the matching `exitRecFunBody` go to a fresh `localProofStack`, out of the goal's
     `proofStack`. The enclosing body's local stack, if any (mutually recursive case), is saved in
-    `recFunBodyCtx`. -/
+    `recFunBodyCtx`, with `app`. -/
 @[always_inline, inline]
-def enterRecFunBody : TranslateEnvT Unit :=
+def enterRecFunBody (app : Expr) : TranslateEnvT Unit :=
   modifyProofEnv fun p =>
-    { p with recFunBodyCtx := (p.localProofStack, p.optimizeRecFunBody) :: p.recFunBodyCtx,
+    { p with recFunBodyCtx := (p.localProofStack, p.optimizeRecFunBody, app) :: p.recFunBodyCtx,
              localProofStack := #[],
              optimizeRecFunBody := true }
 
 /-- End the optimization of the recursive function body entered by `enterRecFunBody`: drop the
     body's local proof stack and restore the enclosing context saved in `recFunBodyCtx`, i.e., the
     enclosing body's `localProofStack`, or the goal's `proofStack` as target of `pushProofStep`.
-    Without a matching `enterRecFunBody` there is no context to restore. -/
+    Return the application given to `enterRecFunBody`, or `none` without a matching
+    `enterRecFunBody`, when there is no context to restore. -/
 @[always_inline, inline]
-def exitRecFunBody : TranslateEnvT Unit :=
-  modifyProofEnv fun p =>
+def exitRecFunBody : TranslateEnvT (Option Expr) :=
+  modifyGet fun ⟨s, o, p⟩ =>
     match p.recFunBodyCtx with
-    | (l, b) :: ctx => { p with localProofStack := l, optimizeRecFunBody := b, recFunBodyCtx := ctx }
-    | [] => p
+    | (l, b, app) :: ctx =>
+      (some app, ⟨s, o, { p with localProofStack := l, optimizeRecFunBody := b, recFunBodyCtx := ctx }⟩)
+    | [] => (none, ⟨s, o, p⟩)
 
 /-- Discard the proof steps and the binders recorded so far (e.g., during cache initialization).
     Also record `input` as the expression to be optimized. -/

@@ -1,5 +1,6 @@
 import Lean
 import Blaster.Command.Syntax
+import Blaster.Command.RecFun
 import Blaster.Smt.Translate
 import Blaster.Optimize
 import Blaster.Logging.Basic
@@ -137,6 +138,7 @@ def substProofStackFVars (steps : Array Blaster.Optimize.ProofStep)
       | .resolve f ps n bs => .resolve f (ps.map (·.replaceFVars from_ to_)) n (binders bs)
       | .eta f ps n bs =>
         .eta (f.replaceFVars from_ to_) (ps.map (·.replaceFVars from_ to_)) n (binders bs)
+      | .recFun l r bs => .recFun (l.replaceFVars from_ to_) (r.replaceFVars from_ to_) (binders bs)
       | s => s
 
 /-- The binders of `ys` that `idx` matches, and the binders of `xs` they stand for. -/
@@ -1482,7 +1484,7 @@ private def stepInstances (steps : Array Blaster.Optimize.ProofStep) : MetaM (Ar
   for s in steps do
     let p ← match s with
       | .rewrite p _ _ | .exact p => pure p
-      | .unfold _ | .resolve .. | .eta .. => continue
+      | .unfold _ | .resolve .. | .eta .. | .recFun .. => continue
     let .const c _ := p.getAppFn | continue
     let mut ty := (← getConstInfo c).type
     for a in p.getAppArgs do
@@ -1697,6 +1699,94 @@ not{indentExpr ty}"
     if pf.hasAnyFVar (!lctx.contains ·) then throwError "blaster: a replay fvar is left in the proof"
     return pf
 
+/-- Return `Optimize.command sOpts e`, run without a heartbeat limit.
+    NOTE: `command` rewinds the name generator. The replay must not reuse the optimizer's names. -/
+def optimizeForReplay (sOpts : BlasterOptions) (e : Expr) : MetaM (Expr × TranslateEnv) := do
+  let r ← withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do
+    Blaster.Optimize.command sOpts e
+  setNGen { namePrefix := ← mkFreshId }
+  return r
+
+/-- Given the step `.recFun lhs rhs bs`, return in the context extended with the binders `bs`:
+     - When `lhs` and `rhs` are defeq with reducible and instance transparency, a proof of
+       `lhs = rhs` by `rfl`;
+     - Otherwise, `∀ xs, lhs = rhs` over the fvars `xs` it depends on, and `xs`.
+    Return `none` when this statement is not closed, e.g., an fvar is neither in the context nor
+    in `bs`. -/
+private def recFunStatement (lhs rhs : Expr) (bs : List Blaster.Optimize.OpenBinder) :
+    MetaM (Option (Expr ⊕ (Expr × Array Expr))) := do
+  let lctx := bs.foldr (init := ← getLCtx) fun b l =>
+    if l.contains b.fvar then l else l.mkLocalDecl b.fvar `x b.type
+  withLCtx lctx (← getLocalInstances) do
+    try
+      let eq ← mkEq lhs rhs
+      if ← withReducibleAndInstances (isDefEq lhs rhs) then
+        return some (.inl (← mkExpectedTypeHint (← mkEqRefl lhs) eq))
+      -- the fvars of `eq` and of their types, from the innermost one
+      let mut need : Std.HashSet FVarId := (collectFVars {} eq).fvarIds.foldl (·.insert ·) {}
+      for d in lctx.decls.toArray.reverse do
+        let some d := d | continue
+        if need.contains d.fvarId then
+          need := (collectFVars {} d.type).fvarIds.foldl (·.insert ·) need
+      unless need.toArray.all lctx.contains do return none
+      let xs := lctx.foldl (init := #[]) fun xs d =>
+        if need.contains d.fvarId then xs.push d.toExpr else xs
+      let stmt ← mkForallFVars xs eq
+      return if stmt.hasFVar || stmt.hasMVar then none else some (.inr (stmt, xs))
+    catch _ => return none
+
+/-- Return `true` iff the theorem `n` depends on a gap, i.e., on `sorryAx` or `blasterProven`. -/
+private def dependsOnGap (n : Name) : MetaM Bool := do
+  let axs ← collectAxioms n
+  return axs.contains ``sorryAx || axs.contains ``blasterProven
+
+/-- Return the theorem of the closed `stmt` in the cache of `mkAuxTheorem`, unless it depends on a
+    gap. -/
+private def cachedTheorem? (stmt : Expr) : MetaM (Option Expr) := do
+  -- the key of the cache: `stmt` over the universe parameters `mkAuxTheorem` gives it
+  let c ← Closure.mkValueTypeClosure stmt (mkConst ``True) false
+  let env ← getEnv
+  let key := { type := c.type, isPrivate := !env.isExporting }
+  let some (n, us) := (auxLemmasExt.getState env).lemmas.find? key | return none
+  unless us == c.levelParams.toList do return none
+  if ← dependsOnGap n then return none
+  return some (mkConst n c.levelArgs.toList)
+
+/-- Return a theorem of the closed `stmt`, cached or proved by `proveRecFunEq`, or `none` when
+    there is none or it depends on a gap. -/
+private def recFunTheorem (stmt : Expr) (busy : NameSet) (close : NameSet → MVarId → MetaM Bool) :
+    MetaM (Option Expr) := do
+  let s ← saveState
+  try
+    if let some thm ← cachedTheorem? stmt then return some thm
+    let some pf ← withLCtx {} {} (proveRecFunEq stmt busy close) | s.restore; return none
+    -- NOTE: a rejected theorem of `stmt` in the cache is replaced, not returned
+    let thm ← mkAuxTheorem stmt pf (cache := false)
+    if ← dependsOnGap thm.getAppFn.constName! then s.restore; return none
+    return some thm
+  catch _ => s.restore; return none
+
+/-- Return `steps` with each `.recFun lhs rhs bs` replaced by a rewrite step proving `lhs = rhs`,
+    or dropped without proof. -/
+private def proveRecFunSteps (steps : Array Blaster.Optimize.ProofStep) (busy : NameSet)
+    (close : NameSet → MVarId → MetaM Bool) : MetaM (Array Blaster.Optimize.ProofStep) := do
+  unless steps.any (· matches .recFun ..) do return steps
+  let mut failed : Std.HashSet Expr := {}
+  let mut out := #[]
+  for s in steps do
+    match s with
+    | .recFun lhs rhs bs =>
+      match ← recFunStatement lhs rhs bs with
+      | none => pure ()
+      | some (.inl pf) => out := out.push (.rewrite pf false bs)
+      | some (.inr (stmt, xs)) =>
+        if failed.contains stmt then continue
+        match ← recFunTheorem stmt busy close with
+        | some thm => out := out.push (.rewrite (mkAppN thm xs) false bs)
+        | none => failed := failed.insert stmt
+    | s => out := out.push s
+  return out
+
 /-- Prove `goalType`, a goal the optimizer found valid, from its proof stack, with the goal
     binders the optimizer recorded, `optBinders` and `rhsBinders` (see `goalSpineSide?`).
     `eliminated` holds the opened binders eliminated by the COI rule.
@@ -1714,15 +1804,32 @@ not{indentExpr ty}"
     when the body of `rhs` unfolds to a forall over one that is not a proof. A goal out of these
     premises takes a route that leaves it as a gap.
     A replay that fails, or whose proof depends on `sorryAx`, is a gap, admitted via
-    `blasterProven`, or an error when `admit` is false, as in the `#testOptimize` gate. -/
-def proveGoalByProofStack (goalType : Expr) (proofStack : Array Blaster.Optimize.ProofStep)
+    `blasterProven`, or an error when `admit` is false, as in the `#testOptimize` gate.
+    The `.recFun` steps are proved first. A goal left by their induction is proved by the
+    optimizer and this function, with `admit` false and `busy` holding the functions under
+    induction. -/
+partial def proveGoalByProofStack (goalType : Expr) (proofStack : Array Blaster.Optimize.ProofStep)
     (optBinders rhsBinders : Array (Option FVarId)) (eliminated : Array FVarId)
-    (optimizerClosed : Bool) (admit := true) : MetaM Expr := do
+    (optimizerClosed : Bool) (admit := true) (busy : NameSet := {}) : MetaM Expr := do
+  let close (busy : NameSet) (g : MVarId) : MetaM Bool := withLCtx {} {} do
+    let xs := (← g.getDecl).lctx.foldl (init := #[]) fun xs d =>
+      if d.isImplementationDetail then xs else xs.push d.fvarId
+    let (_, g) ← g.revert xs (preserveOrder := true)
+    let ty ← instantiateMVars (← g.getType)
+    -- the optimizer resets the heartbeat count of the replay
+    let hb ← IO.getNumHeartbeats
+    let (optExpr, env) ← try optimizeForReplay default ty finally IO.setNumHeartbeats hb
+    unless optExpr.isConstOf ``True do return false
+    let p := env.proofEnv
+    g.assign (← proveGoalByProofStack ty p.proofStack p.optBinders.goal p.optBinders.rhs
+      p.optBinders.eliminated true (admit := false) busy)
+    return true
   -- the optimizer sees the goal without its `let`s, so its binders are found below them
   let goalType ← if (hasLet goalType {}).1 then zetaLets goalType else pure goalType
   -- the numbers of `lhs` and `rhs` binders to open, when the goal is an equation of foralls they
   -- match
-  let forallEq? : MetaM (Option (Expr × Expr × Nat × Nat × Array (Option Nat) × Array Expr)) := do
+  let forallEq? (proofStack : Array Blaster.Optimize.ProofStep) :
+      MetaM (Option (Expr × Expr × Nat × Nat × Array (Option Nat) × Array Expr)) := do
     let some (_, lhs, rhs) := goalType.eq? | return none
     unless ← isProp lhs do return none
     let numBinders ← forallTelescope lhs fun fvars _ => pure fvars.size
@@ -1778,7 +1885,7 @@ def proveGoalByProofStack (goalType : Expr) (proofStack : Array Blaster.Optimize
           return if p > 0 && (← forallEqTransports xs ys Q idx) then some (p, q, idx) else none
       | return none
     return some (lhs, rhs, p, q, idx, insts)
-  let prove : MetaM Expr := do
+  let prove (proofStack : Array Blaster.Optimize.ProofStep) : MetaM Expr := do
     match goalType.eq? with
     | some (_, lhs, rhs) =>
       -- `P = True`: prove P directly, then lift via eq_true
@@ -1786,13 +1893,13 @@ def proveGoalByProofStack (goalType : Expr) (proofStack : Array Blaster.Optimize
         let (pf, _) ← proveByProofStack lhs proofStack optBinders optimizerClosed admit
         return ← mkAppM ``eq_true #[pf]
     | none => pure ()
-    if let some (lhs, rhs, p, q, idx, insts) ← forallEq? then
+    if let some (lhs, rhs, p, q, idx, insts) ← forallEq? proofStack then
       return ← proveForallEq lhs rhs p q idx proofStack optBinders rhsBinders insts
     return (← proveByProofStack goalType proofStack optBinders optimizerClosed admit).1
   -- the proof may depend on `sorryAx`, through a term of the optimizer it embeds or a definition
   -- the optimizer unfolds whose body has a `sorry`: it is then a gap, whatever the path
   let proveSorryFree : MetaM Expr := do
-    let pf ← instantiateMVars (← prove)
+    let pf ← instantiateMVars (← prove (← proveRecFunSteps proofStack busy close))
     if containsSorry pf then throwError "the proof depends on `sorryAx`"
     return pf
   let s ← saveState

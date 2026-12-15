@@ -94,11 +94,14 @@ def optimizeAppAux (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
                      - return `fₑ x₀ ...xₙ₋ₖ` and proceed with continuity
                 - When `auxApp := fₑ x₀ ... xₙ` (default case)
                      - return `auxApp` and proceed with continuity
+    NOTE: when the result comes from `rf` other than `uf`, push the step replacing `app?`, the
+    application optimized, by the result.
 -/
 def finalizeRecApp
-     (uf rf : Expr) (uargs : Array Expr)
+     (app? : Option Expr) (uf rf : Expr) (uargs : Array Expr)
      (params : ImplicitParameters) (xs : List OptimizeStack) : TranslateEnvT OptimizeContinuity := do
      if params.isEmpty then
+       unless exprEq uf rf do pushRecFunStep rf
        return ← stackContinuity xs rf
      if exprEq uf rf then
        -- case for when same recursive call
@@ -125,7 +128,13 @@ def finalizeRecApp
          -- trace[Optimize.recFun.app] "polymorphic equivalent case {reprStr auxApp.getAppFn'} {reprStr auxApp.getAppArgs}"
          isEquivOpaqueFun auxApp.getAppFn auxApp xs
  where
+   /-- Push the step replacing `app?` by `e`, unless they are the same. -/
+   pushRecFunStep (e : Expr) : TranslateEnvT Unit := do
+     if let some app := app? then
+       unless exprEq app e do pushProofStep (.recFun app e)
+
    isEquivOpaqueFun (f : Expr) (e : Expr) (xs : List OptimizeStack) : TranslateEnvT OptimizeContinuity := do
+     pushRecFunStep e
      let isOpaqueRecFun (f : Expr) : Bool :=
        if exprEq uf f then false
        else
@@ -167,10 +176,10 @@ def normRecFun (uf : Expr) (uargs : Array Expr) (appExpr : Expr) (xs : List Opti
    let instApp ← getInstApp f params
    if (← isVisitedRecFun instApp) then
      -- trace[Optimize.recFun] "rec function instance {instApp} is in visiting cache"
-     finalizeRecApp uf f uargs params xs -- already cached
+     finalizeRecApp (some appExpr) uf f uargs params xs -- already cached
    else if let some r ← hasRecFunInst? instApp then
      -- trace[Optimize.recFun] "rec function instance {instApp} is already equivalent to {reprStr r}"
-     finalizeRecApp uf r uargs params xs
+     finalizeRecApp (some appExpr) uf r uargs params xs
    else
      cacheFunName instApp -- cache function name
      let some fbody ← getFunBody f
@@ -183,7 +192,7 @@ def normRecFun (uf : Expr) (uargs : Array Expr) (appExpr : Expr) (xs : List Opti
      -- NOTE: keeping track of next ctxId to generate for clean-up
      let nextCtxId := (← get).optEnv.options.nextCtxId
      -- the steps of the body go to its own local proof stack, until `exitRecFunBody`
-     enterRecFunBody
+     enterRecFunBody appExpr
      return Sum.inl (.InitOptimizeExpr fdef :: .RecFunDefWaitForStorage uargs instApp subsInst params nextCtxId :: xs)
  else stackContinuity xs appExpr -- proceed with continuity
 

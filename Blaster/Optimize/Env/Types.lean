@@ -831,6 +831,10 @@ inductive ProofStep where
       `binders` are the binders open when the step was pushed, innermost first.
       NOTE: an fvar `f` bound inside the term matches nothing. -/
   | eta (f : Expr) (params : Array Expr) (arity : Nat) (binders : List OpenBinder := [])
+  /-- Replacement of `lhs`, a recursive function or an application of one (e.g., `xs == ys`), by
+      `rhs`, built from the function with the same body.
+      `binders` are the binders open when the step was pushed, innermost first. -/
+  | recFun (lhs rhs : Expr) (binders : List OpenBinder := [])
 deriving Repr
 
 /-- The goal binders the optimizer opens (see `goalSpineSide?`), in the order it opens them:
@@ -859,8 +863,8 @@ structure ProofEnv where
   optimizeRecFunBody : Bool
 
   /-- The `localProofStack` and `optimizeRecFunBody` of the enclosing recursive function
-      bodies, innermost first (see `enterRecFunBody` and `exitRecFunBody`). -/
-  recFunBodyCtx : List (Array ProofStep × Bool)
+      bodies, innermost first, each with the application whose body is optimized. -/
+  recFunBodyCtx : List (Array ProofStep × Bool × Expr)
 
   /-- The goal binders the optimizer opens or drops (see `OptBinders`), used to map
       optimizer-context variables to goal-context variables during proof replay. -/
