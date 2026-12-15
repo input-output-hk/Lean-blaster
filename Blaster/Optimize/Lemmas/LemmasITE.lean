@@ -14,6 +14,7 @@ protected theorem dite'_false {α : Sort u} : @Blaster.dite' α False = fun _ e 
   funext fun t => funext fun e =>
     (congrFun (congrFun (congrFun (congrFun (congrFun Blaster.dite_equiv.{u} α) False) instDecidableFalse) t) e).symm
 
+
 /-! ## Lemmas validating the `Blaster.dite'` reductions
   - `sif h : c then e1 else e2 ==> e1   (e1 =ₚₜᵣ e2)`
   - `(sif h : ¬ c then e1 else e2) x₁ … xₙ ==> (sif h : c then e2 else e1) x₁ … xₙ`
@@ -226,6 +227,5 @@ protected theorem dite'_reduce_neg {α : Sort u} {c : Prop} (p : ¬ c) :
   split <;> rename_i h'
   · rw [h] at h'; exact (Bool.false_ne_true h').elim
   · congr 1
-
 
 end Blaster

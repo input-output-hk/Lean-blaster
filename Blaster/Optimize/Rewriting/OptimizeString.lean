@@ -62,7 +62,7 @@ def optimizeStrAppend (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
     match op1, op2 with
     | Expr.lit (Literal.strVal s1), Expr.lit (Literal.strVal s2) => do
       let r ← mkStrLitExpr (s1 ++ s2)
-      pushFoldStep (mkConst ``String) (mkApp2 (mkConst ``String.append) op1 op2) r
+      pushFoldStep levelOne (mkConst ``String) (mkApp2 (mkConst ``String.append) op1 op2) r
       return r
     | _, _ => return none
 
@@ -100,7 +100,7 @@ def optimizeStrLength (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
     match op with
     | Expr.lit (Literal.strVal s) =>
       let r ← mkNatLitExpr (String.length s)
-      pushFoldStep (← mkNatType) (mkApp (mkConst ``String.length) op) r
+      pushFoldStep levelOne (← mkNatType) (mkApp (mkConst ``String.length) op) r
       return r
     | _ => return none
 

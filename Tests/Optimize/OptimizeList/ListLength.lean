@@ -39,7 +39,6 @@ variable (α : Type) (a b c : α) (xs : List α) (x : Nat)
 -- NOTE: the list argument is optimized before applying the rule
 #testOptimize [ "ListLengthCst_5", proof ] (norm-result: 1) List.length ([a] ++ [b, c]) ===> 3
 
-
 /-! Test cases for rule `List.length (e₁ :: e₂ :: ... :: eₙ :: x) ===> n + List.length x`. -/
 
 -- (a :: b :: xs).length ===> 2 + List.length xs

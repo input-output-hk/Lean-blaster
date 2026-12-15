@@ -722,11 +722,11 @@ def getOrIdx (l : List Nat) (i : Nat) : Nat := if h : i < l.length then l[i] els
   ∀ (a : Nat) (l : List Nat), getOr (a :: l) 1 = getOr l 0 ===> True
 
 -- NOTE: Test case handling proof and inductive params in match reduction
-#testOptimize ["MatchReduce_80"]
+#testOptimize ["MatchReduce_80", proof ]
   ∀ (a b : Nat), getOr [a, b] 1 = b ===> True
 
 -- NOTE: Test case handling proof and inductive params in match reduction
-#testOptimize ["MatchReduce_81"]
+#testOptimize ["MatchReduce_81", proof ]
   ∀ (a b : Nat), getOrIdx [a, b] 1 = b ===> True
 
 -- NOTE: Test case handling proof and inductive params in match reduction
