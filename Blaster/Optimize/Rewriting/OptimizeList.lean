@@ -86,7 +86,7 @@ def isUnfoldListIdx? (f lsort slist idx : Expr) (u : List Level) : TranslateEnvT
           return some (← k (← mkApp3Expr f lsort e (← mkApp2Expr (← mkNatSubOp) idx (← mkNatLitExpr n))), n)
  let some (chain, prefixLen) ← visit slist 0 (λ e => return e) | return none
  pushEqStep lvl (mkApp (mkConst ``Option u) lsort) (mkApp3 f lsort slist idx) chain
-   (mkApp4 (mkConst ``Blaster.list_get?_unfold u) lsort (← mkNatLitExpr prefixLen) slist idx)
+   (mkApp4 (mkConst ``Blaster.list_get?_unfold u) lsort (mkRawNatLit prefixLen) slist idx)
  return chain
 
 /-- Apply the following simplification/normalization rules on `List.get?Internal` :
@@ -115,7 +115,7 @@ def optimizeListGet (f : Expr) (u : List Level) (args : Array Expr) : TranslateE
  let ty := mkApp (mkConst ``Option u) op1
  let lvl := (u.head?.getD levelZero).succ
  if let some v := isNilList? op2 then
-    let r := mkOption op1 v none
+    let r ← mkOptionExpr op1 v none
     pushFoldStep lvl ty e r
     return r
  if let some r ← isListNCtor? f op1 op2 op3 then
@@ -417,6 +417,7 @@ def optimizeListDrop (f : Expr) (u : List Level) (args : Array Expr) : Translate
 -/
 @[always_inline, inline]
 def cstListReplicate? (f lsort n a : Expr) (u : List Level) : TranslateEnvT (Option Expr) := do
+ let lvl := (u.head?.getD levelZero).succ
  let rec visit (nb : Nat) (alist : Expr) : TranslateEnvT Expr := do
    if nb = 0 then return alist
    else visit (nb - 1) (← mkApp2Expr (← mkListCons u lsort) a alist)
@@ -430,11 +431,9 @@ def cstListReplicate? (f lsort n a : Expr) (u : List Level) : TranslateEnvT (Opt
  | Expr.app (Expr.app (Expr.const ``Nat.add _) (Expr.lit (Literal.natVal nb))) e =>
       setRestart
       let r ← visit nb (← mkApp3Expr f lsort e a)
-      pushProofStep (.rewrite
-        (mkApp2 (mkConst ``id [levelZero])
-            (mkApp3 (mkConst ``Eq [levelOne]) (mkApp (mkConst `List u) lsort) r (mkApp3 f lsort n a))
-            (mkApp4 (mkConst ``List.replicate_append_replicate u) (← mkNatLitExpr nb) lsort a e))
-            (symm := true))
+      pushEqStep lvl (mkApp (mkConst ``List u) lsort) r (mkApp3 f lsort n a)
+        (mkApp4 (mkConst ``List.replicate_append_replicate u) (mkRawNatLit nb) lsort a e)
+        (symm := true)
       return r
  | _ => return none
 
