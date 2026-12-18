@@ -546,10 +546,11 @@ def matchReduction?
   (matchToIte := false) (resolveArgs := false) : TranslateEnvT (Option OptimizeStack) := do
     -- try match reduction first
     if let some (r, rargs) ← reduceMatch? args mInfo resolveArgs then
-      let e := mkAppN f rargs
+      let e ← instantiateSharedMVars (mkAppN f rargs)
       let matchType := getLambdaBody (← instantiateMatchType mInfo rargs)
       let rhs ← instantiateSharedMVars r.betaReduced
-      pushFoldStep (← matchLevel matchType) matchType e rhs
+      unless e.hasSorry do
+        pushFoldStep (← matchLevel matchType) matchType e rhs
       return some (.InitOptimizeExpr r.betaReduced r.prevMVarIdDecls)
     -- try to apply match constant propagation rules
     if let some r ← constMatchPropagation? f args mInfo prevInApp resolveArgs then return r
