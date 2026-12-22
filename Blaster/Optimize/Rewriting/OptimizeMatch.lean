@@ -8,6 +8,9 @@ open Lean Meta Elab Blaster.Data.HashSet Blaster.Data.HashMap
 
 namespace Blaster.Optimize
 
+@[inline] private def matchLevel (matchType : Expr) : TranslateEnvT Level :=
+  withLocalContext $ do getLevel matchType
+
 @[always_inline, inline]
 partial def eraseMatchRhsRewriteCache (mInfo : MatchInfo) : TranslateEnvT Unit := do
   let rec visit (idx : USize) (stop : USize) (offset : USize) : TranslateEnvT Unit := do
@@ -357,15 +360,21 @@ partial def instantiateUnifiedMVars
     Assume that `m` is a match expression.
     Assume that `normChoiceApplication` has already applied to push extra arguments in match rhs`
 -/
-def reduceMatch? (args : Array Expr) (mInfo : MatchInfo) (resolveArgs := false) : TranslateEnvT (Option BetaLambdaResult) := do
- let args ← resolveArgsWithEqualityStack args
- let instCommonKey ← mkAppRangeExpr mInfo.instApp 0 mInfo.getFirstDiscrPos args
- let instKey ← mkAppRangeExpr instCommonKey mInfo.getFirstDiscrPos mInfo.getFirstAltPos args
- let discrsType ← getDiscrsType mInfo args instKey
- if !(← allMatchDiscrsAreCtor args discrsType) then return none
- let alts ← getMatchAltsAux instCommonKey args mInfo
- visit_alts? args alts discrsType mInfo.getFirstAltPos mInfo.arity false
-
+def reduceMatch? (args : Array Expr) (mInfo : MatchInfo) (resolveArgs := false) :
+    TranslateEnvT (Option (BetaLambdaResult × Array Expr)) := do
+ let origArgs := args
+ let rargs ← resolveArgsWithEqualityStack args
+ let instCommonKey ← mkAppRangeExpr mInfo.instApp 0 mInfo.getFirstDiscrPos rargs
+ let instKey ← mkAppRangeExpr instCommonKey mInfo.getFirstDiscrPos mInfo.getFirstAltPos rargs
+ let discrsType ← getDiscrsType mInfo rargs instKey
+ if !(← allMatchDiscrsAreCtor rargs discrsType) then return none
+ let alts ← getMatchAltsAux instCommonKey rargs mInfo
+ let some res ← visit_alts? rargs alts discrsType mInfo.getFirstAltPos mInfo.arity false
+   | return none
+ if resolveArgs then
+   for i in mInfo.getDiscrRange do
+     pushEqMapStep origArgs[i]! rargs[i]!
+ return some (res, rargs)
    where
 
     visit_alts?
@@ -536,7 +545,12 @@ def matchReduction?
   (f : Expr) (args : Array Expr) (mInfo : MatchInfo) (prevInApp : Bool)
   (matchToIte := false) (resolveArgs := false) : TranslateEnvT (Option OptimizeStack) := do
     -- try match reduction first
-    if let some r ← reduceMatch? args mInfo resolveArgs then
+    if let some (r, rargs) ← reduceMatch? args mInfo resolveArgs then
+      let e ← instantiateSharedMVars (mkAppN f rargs)
+      let matchType := getLambdaBody (← instantiateMatchType mInfo rargs)
+      let rhs ← instantiateSharedMVars r.betaReduced
+      unless e.hasSorry do
+        pushFoldStep (← matchLevel matchType) matchType e rhs
       return some (.InitOptimizeExpr r.betaReduced r.prevMVarIdDecls)
     -- try to apply match constant propagation rules
     if let some r ← constMatchPropagation? f args mInfo prevInApp resolveArgs then return r
