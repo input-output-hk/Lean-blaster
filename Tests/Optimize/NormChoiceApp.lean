@@ -331,7 +331,7 @@ def toNat (x : Color) : Nat → Nat :=
 --          | .blue _ => Nat.mul 12 factor
 --          | .black => 0
 --     | .black => Nat.add 1 factor )
-#testOptimize [ "NormChoiceAppMatch_1" ] (norm-result: 1)
+#testOptimize [ "NormChoiceAppMatch_1", proof ] (norm-result: 1)
   ∀ (c : Color) (factor : Nat), factor > 0 → toNat c factor > factor ===>
   ∀ (c : Color) (factor : Nat), 0 < factor  →
     factor <
@@ -368,7 +368,7 @@ def listToNatOne (x : List α) : Nat → Nat :=
 --        (fun (_ : α) (_ : α) => Nat.mul 3 factor)
 --        (fun (_ : α) (_ : α) (_ : α) => Nat.mul 4 factor)
 --        (fun (_ : List α) => Nat.mul factor factor) < factor )
-#testOptimize [ "NormChoiceAppMatch_2" ] (norm-result: 1)
+#testOptimize [ "NormChoiceAppMatch_2", proof ] (norm-result: 1)
   ∀ (α : Type) (xs : List α) (factor : Nat), xs.length > 0 → listToNatOne xs factor ≥ factor ===>
   ∀ (α : Type) (xs : List α) (factor : Nat),
     0 < xs.length →
@@ -399,7 +399,7 @@ def listToNatTwo (x : List α) : Nat → Nat → Nat → Nat :=
 --        (fun (_ : List α) => Nat.mul z (Nat.mul y (Nat.mul x x))) < Nat.mul 2 x)
 -- NOTE: listToNatTwo.match_1 is equivalent to listToNatOne.match_1 and therefore
 -- has been replaced by Lean at compilation time
-#testOptimize [ "NormChoiceAppMatch_3" ] (norm-result: 1)
+#testOptimize [ "NormChoiceAppMatch_3", proof ] (norm-result: 1)
   ∀ (α : Type) (xs : List α) (x y z : Nat), xs.length > 0 → listToNatTwo xs x y z ≥ 2 * x ===>
   ∀ (α : Type) (xs : List α) (x y z : Nat),
     0 < xs.length →
@@ -422,7 +422,7 @@ def listToNatTwo (x : List α) : Nat → Nat → Nat → Nat :=
 -- NOTE: listToNatTwo.match_1 is equivalent to listToNatOne.match_1 and therefore
 -- has been replaced by Lean at compilation time
 -- NOTE: Test case to validate partially applied function
-#testOptimize [ "NormChoiceAppMatch_4" ] (norm-result: 1)
+#testOptimize [ "NormChoiceAppMatch_4", proof ] (norm-result: 1)
   ∀ (α : Type) (xs : List α) (x y : Nat) (f : Nat → Nat), listToNatTwo xs x y = f ===>
   ∀ (α : Type) (xs : List α) (x y : Nat) (f : Nat → Nat),
     f = listToNatOne.match_1 (fun ( _ : List α) => Nat → Nat) xs
@@ -454,7 +454,7 @@ def listMap (x : List α) (a : β) (b : β) : Nat → Nat → β :=
 -- NOTE: listMap.match_1 is equivalent to listToNatOne.match_1 and therefore
 -- has been replaced by Lean at compilation time
 -- NOTE: Test case to validate polymorphic return type
-#testOptimize [ "NormChoiceAppMatch_5" ] (norm-result: 1)
+#testOptimize [ "NormChoiceAppMatch_5", proof ] (norm-result: 1)
   ∀ (α : Type) (β : Type) (xs : List α) (a b : β) (x y : Nat),
      x > y → listMap xs a b x y = b ===>
   ∀ (α : Type) (β : Type) (xs : List α) (a b : β) (x y : Nat),
@@ -497,7 +497,7 @@ def fnOutF (n : Nat) (v : FnIdx n) : Nat → FnIdx n :=
 --       (fun (_ : Unit) => Nat.mul 2 m)
 -- NOTE: Test case to validate that the match type with a dependent binder (`v : FnIdx n`) is kept
 -- when the extra argument is pushed in the alternatives (the return type `Nat → Nat` is closed).
-#testOptimize [ "NormChoiceAppMatch_6" ] (norm-result: 1)
+#testOptimize [ "NormChoiceAppMatch_6", proof ] (norm-result: 1)
   ∀ (k : Nat) (w : FnIdx k) (m : Nat), fnFun k w m = m ===>
   ∀ (k : Nat) (w : FnIdx k) (m : Nat),
     m = match k, w with
@@ -513,7 +513,7 @@ def fnOutF (n : Nat) (v : FnIdx n) : Nat → FnIdx n :=
 -- the first discriminator) is properly updated to `FnIdx n` when the extra argument is pushed in the
 -- alternatives: the discriminator `k` instantiating the index is abstracted again by the motive's
 -- own binder `n` (as done by Lean's `match` elaborator with `kabstract`).
-#testOptimize [ "NormChoiceAppMatch_7" ]
+#testOptimize [ "NormChoiceAppMatch_7", proof ]
   ∀ (k : Nat) (w : FnIdx k) (m : Nat), fnOutF k w m = w ===>
   ∀ (k : Nat) (w : FnIdx k),
     w = match k, w with

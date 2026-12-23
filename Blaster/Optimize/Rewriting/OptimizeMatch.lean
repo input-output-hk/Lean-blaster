@@ -543,7 +543,9 @@ def matchReduction?
     if matchToIte then
       match ← normMatchExpr? args mInfo with
       | none => return none
-      | some r => return some (.InitOptimizeExpr r)
+      | some r =>
+        pushMatchEqStep (mkAppN f args) r
+        return some (.InitOptimizeExpr r)
     else return none
 
 @[always_inline, inline]
@@ -1073,6 +1075,7 @@ def structEqMatch
     | some gmatch =>
         let (f', args') := getAppFnArgsWithExtraRange (← betaLambdaShared gmatch genericType.genericFVars) retTypeIdx args.size args
         -- trace[Optimize.structEqMatch] "equivalence detected {reprStr f} ==> {reprStr f'}"
+        unless exprEq f f' do pushMatchEqStep (mkAppN f args) (mkAppN f' args')
         return (f', args')
     | none =>
         -- trace[Optimize.structEqMatch] "no equivalence for {reprStr f}"
@@ -1091,7 +1094,9 @@ partial def optimizeMatch
  -- check for match elimination rules first
  if let some r ← elimMatch? mInfo args then
    match r with
-   | Sum.inl e => return (← stackContinuity xs e)
+   | Sum.inl e =>
+     pushMatchEqStep (mkAppN f args) e
+     return (← stackContinuity xs e)
    | Sum.inr b => return Sum.inl (.InitOptimizeExpr b :: xs)
  -- check for match equivalence afterwards
  let (f', args') ← structEqMatch f args mInfo

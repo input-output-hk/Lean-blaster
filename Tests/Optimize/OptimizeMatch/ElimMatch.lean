@@ -452,14 +452,14 @@ axiom colorOf : Nat → Color
 -- ∀ (x : Color) (n r : Nat), r = match x with | .red _ => n | .blue _ => n | .black => n | .transparent => n ===>
 -- ∀ (n r : Nat), n = r
 -- NOTE: the binder `x` is removed by forall reduction once the match is eliminated.
-#testOptimize [ "ElimMatch_13" ] (norm-result: 1)
+#testOptimize [ "ElimMatch_13", proof ] (norm-result: 1)
   ∀ (x : Color) (n r : Nat), r = match x with | .red _ => n | .blue _ => n | .black => n | .transparent => n ===>
   ∀ (n r : Nat), n = r
 
 -- ∀ (x : Color) (n r : Nat), r = match x with | .red _ => n + 0 | .blue _ => 0 + n | .black => n * 1 | .transparent => n ===>
 -- ∀ (n r : Nat), n = r
 -- NOTE: the rhs are equal once optimized (`elimMatch?` is applied after the alternatives are optimized).
-#testOptimize [ "ElimMatch_14" ] (norm-result: 1)
+#testOptimize [ "ElimMatch_14", proof ] (norm-result: 1)
   ∀ (x : Color) (n r : Nat), r = match x with | .red _ => n + 0 | .blue _ => 0 + n | .black => n * 1 | .transparent => n ===>
   ∀ (n r : Nat), n = r
 
@@ -686,7 +686,7 @@ axiom optOf : Nat → Option Nat
 -- ∀ (n r : Nat), r = Blaster.dite' (0 = n) (fun _ => 1) (fun _ => Blaster.dite' (1 = n) (fun _ => 2) (fun _ => 5))
 -- NOTE: both matches are normalized to ite (Nat literal patterns): the inner one is simplified through the
 -- ite hypotheses `¬ 0 = n` and `¬ 1 = n` rather than by `elimMatch?`.
-#testOptimize [ "ElimMatch_35" ] (norm-result: 1)
+#testOptimize [ "ElimMatch_35", proof ] (norm-result: 1)
   ∀ (n r : Nat), r = match n with | 0 => 1 | 1 => 2 | _ => match n with | 0 => 3 | 1 => 4 | _ => 5 ===>
   ∀ (n r : Nat), r = Blaster.dite' (0 = n) (fun _ => 1) (fun _ => Blaster.dite' (1 = n) (fun _ => 2) (fun _ => 5))
 
@@ -694,7 +694,7 @@ axiom optOf : Nat → Option Nat
 -- ∀ (s : String) (r : Nat), r = Blaster.dite' ("a" = s) (fun _ => 1) (fun _ => 3)
 -- NOTE: same as `ElimMatch_35` with String literal patterns (see `ElimMatch_26` for Char literal patterns,
 -- which are not normalized to ite).
-#testOptimize [ "ElimMatch_36" ] (norm-result: 1)
+#testOptimize [ "ElimMatch_36", proof ] (norm-result: 1)
   ∀ (s : String) (r : Nat), r = match s with | "a" => 1 | _ => match s with | "a" => 2 | _ => 3 ===>
   ∀ (s : String) (r : Nat), r = Blaster.dite' ("a" = s) (fun _ => 1) (fun _ => 3)
 

@@ -89,6 +89,7 @@ def normChoiceApplication?
         margs ← margs.modifyM i (mkAppInRhs args argInfo.arity args.size alts[altIdx]!.getNumHeadForalls)
       -- update match return type
       margs ← margs.modifyM idxType (updateMatchReturnType argInfo margs retType)
+      pushMatchEqStep (mkAppN f args) (mkAppN f margs)
       return some (.AppOptimizeImplicitArgs f margs argInfo.arity 0 argInfo.arity (← getFunEnvInfo f) prevInApp)
 
 /-- Apply the following propagation rules on any function application `fn e₁ ... eₙ`
