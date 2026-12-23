@@ -202,7 +202,7 @@ def match_eq_ctx_cex :=
      | _ => True) ∧
     h 0 + 1 = 4
 
-#testOptimize ["MatchAltEqRewriteNotInParent"] (norm-result: 1)
+#testOptimize ["MatchAltEqRewriteNotInParent", proof] (norm-result: 1)
   match_eq_ctx_cex ===> 3 = h 0
 
 -- Counterexample expected by Blaster

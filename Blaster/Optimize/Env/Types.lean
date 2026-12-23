@@ -831,6 +831,10 @@ inductive ProofStep where
       `binders` are the binders open when the step was pushed, innermost first.
       NOTE: an fvar `f` bound inside the term matches nothing. -/
   | eta (f : Expr) (params : Array Expr) (arity : Nat) (binders : List OpenBinder := [])
+  /-- Replacement of the `match` application `lhs` by `rhs`, proved by the replay from the
+      splitter and the equations of the matcher.
+      `binders` are the binders open when the step was pushed, innermost first. -/
+  | matchEq (lhs rhs : Expr) (binders : List OpenBinder := [])
 deriving Repr
 
 /-- The goal binders the optimizer opens (see `goalSpineSide?`), in the order it opens them:

@@ -12,13 +12,13 @@ namespace Tests.MatchToITE
 
 -- ∀ (a b c : Bool), cond c a b = true ===>
 -- ∀ (a b c : Bool), Blaster.dite' (true = c) (λ _ => true = a) (λ _ =>  true = b)
-#testOptimize ["MatchToITE_1"]
+#testOptimize ["MatchToITE_1", proof]
   ∀ (a b c : Bool), cond c a b = true ===>
   ∀ (a b c : Bool), Blaster.dite' (true = c) (λ _ => true = a) (λ _ =>  true = b)
 
 -- ∀ (a b c : Bool), cond c a b ===>
 -- ∀ (a b c : Bool), Blaster.dite' (true = c) (λ _ => true = a) (λ _ => true = b)
-#testOptimize ["MatchToITE_2"]
+#testOptimize ["MatchToITE_2", proof]
   ∀ (a b c : Bool), cond c a b ===>
   ∀ (a b c : Bool), Blaster.dite' (true = c) (λ _ => true = a) (λ _ => true = b)
 
@@ -30,7 +30,7 @@ def isNilOne (x : List Nat) : Bool :=
 
 -- ∀ (x : List Nat), isNilOne x = true ===>
 -- ∀ (x : List Nat), [] = x
-#testOptimize ["MatchToITE_3"] ∀ (x : List Nat), isNilOne x = true ===>
+#testOptimize ["MatchToITE_3", proof] ∀ (x : List Nat), isNilOne x = true ===>
                                ∀ (x : List Nat), [] = x
 
 def isNilTwo (x : List Nat) : Bool := if let [] := x then true else false
@@ -38,7 +38,7 @@ def isNilTwo (x : List Nat) : Bool := if let [] := x then true else false
 
 -- ∀ (x : List Nat), isNilTwo x = true ===>
 -- ∀ (x : List Nat), [] = x
-#testOptimize ["MatchToITE_4"] ∀ (x : List Nat), isNilTwo x = true ===>
+#testOptimize ["MatchToITE_4", proof] ∀ (x : List Nat), isNilTwo x = true ===>
                                ∀ (x : List Nat), [] = x
 
 
@@ -47,19 +47,19 @@ def ite_sign (x : Int) : Int :=
   else if 0 = x then 0 else -1
 
 -- ∀ (x : Int), Int.sign x = ite_sign ===> True
-#testOptimize ["MatchToITE_5"] ∀ (x : Int), Int.sign x = ite_sign x ===> True
+#testOptimize ["MatchToITE_5", proof] ∀ (x : Int), Int.sign x = ite_sign x ===> True
 
 def ite_abs (x : Int) : Nat :=
   if 0 ≤ x then Int.toNat x else (Int.toNat (- x) - 1) + 1
 
 -- ∀ (x : Int), Int.natAbs x = ite_abs ===> True
-#testOptimize ["MatchToITE_6"] ∀ (x : Int), Int.natAbs x = ite_abs x ===> True
+#testOptimize ["MatchToITE_6", proof] ∀ (x : Int), Int.natAbs x = ite_abs x ===> True
 
 def ite_negNat (x : Nat) : Int :=
   if 0 = x then 0 else -(Int.ofNat ((x - 1) + 1))
 
 -- ∀ (x : Nat), Int.negOfNat x = ite_negNat x ===> True
-#testOptimize ["MatchToITE_7"] ∀ (x : Nat), Int.negOfNat x = ite_negNat x ===> True
+#testOptimize ["MatchToITE_7", proof] ∀ (x : Nat), Int.negOfNat x = ite_negNat x ===> True
 
 def matchDiscrNat (x : Nat) (y : Nat) : Nat :=
  match x, y with
@@ -81,7 +81,7 @@ def iteDiscrNat (x : Nat) (y : Nat) : Nat :=
   else (x - 2) * 6
 
 -- ∀ (x y : Nat), matchDiscrNat x y = iteDiscrNat x y ===> True
-#testOptimize ["MatchToITE_8"] ∀ (x y : Nat), matchDiscrNat x y = iteDiscrNat x y ===> True
+#testOptimize ["MatchToITE_8", proof] ∀ (x y : Nat), matchDiscrNat x y = iteDiscrNat x y ===> True
 
 
 def matchDiscrInt (x : Int) (y : Int) : Nat :=
@@ -121,7 +121,7 @@ def iteDiscrInt (x : Int) (y : Int) : Nat :=
   else (Int.toNat (-x) - 2) * 8
 
 -- ∀ (x y : Int), matchDiscrInt x y = iteDiscrInt x y ===> True
-#testOptimize ["MatchToITE_9"] ∀ (x y : Int), matchDiscrInt x y = iteDiscrInt x y ===> True
+#testOptimize ["MatchToITE_9", proof] ∀ (x y : Int), matchDiscrInt x y = iteDiscrInt x y ===> True
 
 def matchMultiEq (x : Int) (y : Nat) (z : Option Nat) : Nat :=
  match x, y, z with
@@ -154,7 +154,7 @@ def iteMultiEq (x : Int) (y : Nat) (z : Option Nat) : Nat :=
 -- NOTE: we need to check how to order list of ∧ to guarantee structural equivalence, i.e.,
 -- `x ≤ -3 ∧ y ≥ 3 ∧ z = some 4` is internally represented as `x ≤ -3 ∧ (y ≥ 3 ∧ z = some 4)`
 -- Hence, we need to explicitly place the parentheses here for the test to be successful.
-#testOptimize ["MatchToITE_10"] ∀ (x : Int) (y : Nat) (z : Option Nat),
+#testOptimize ["MatchToITE_10", proof] ∀ (x : Int) (y : Nat) (z : Option Nat),
                                   matchMultiEq x y z = iteMultiEq x y z ===> True
 
 def matchDiscrList (x : List Int) (y : List Nat) : Nat :=
@@ -177,7 +177,7 @@ def iteDiscrList (x : List Int) (y : List Nat) : Nat :=
  else List.length x + List.length y + 8
 
 -- ∀ (x : List Int) (y : List Nat), matchDiscrList x y = iteDiscrList x y ===> True
-#testOptimize ["MatchToITE_11"] ∀ (x : List Int) (y : List Nat), matchDiscrList x y = iteDiscrList x y ===> True
+#testOptimize ["MatchToITE_11", proof] ∀ (x : List Int) (y : List Nat), matchDiscrList x y = iteDiscrList x y ===> True
 
 
 def matchDiscrAbstract (x : Option α) (y : Option α) : Nat :=
@@ -195,7 +195,7 @@ def iteDiscrAbstract [DecidableEq α] (x : Option α) (y : Option α) : Nat :=
 
 -- ∀ (α : Type) (x y : Option α), [DecidableEq α] → matchDiscrAbstract x y = iteDiscrAbstract x y ===> True
 -- Test case to check if Decidable instance can be synthesized properly on generic sort.
-#testOptimize ["MatchToITE_12"] ∀ (α : Type) (x y : Option α),
+#testOptimize ["MatchToITE_12", proof] ∀ (α : Type) (x y : Option α),
                                   [DecidableEq α] → matchDiscrAbstract x y = iteDiscrAbstract x y ===> True
 
 
@@ -234,7 +234,7 @@ def embeddedIte (x : Option Nat) (y : Option Nat) : Nat :=
  else 10
 
 -- ∀ (x y : Option Nat), embeddedMatch x y = embeddedIte x y ===> true
-#testOptimize ["MatchToITE_13"] ∀ (x y : Option Nat), embeddedMatch x y = embeddedIte x y ===> True
+#testOptimize ["MatchToITE_13", proof] ∀ (x y : Option Nat), embeddedMatch x y = embeddedIte x y ===> True
 
 
 def namedPatternNat (x : Nat) (y : Nat) : Nat :=
@@ -257,7 +257,7 @@ def iteNamedPatternNat (x : Nat) (y : Nat) : Nat :=
   else (x * (x - 2)) * 6
 
 -- ∀ (x y : Option Nat), namedPatternNat x y = iteNamedPatternNat x y ===> true
-#testOptimize ["MatchToITE_14"] ∀ (x y : Nat), namedPatternNat x y = iteNamedPatternNat x y ===> True
+#testOptimize ["MatchToITE_14", proof] ∀ (x y : Nat), namedPatternNat x y = iteNamedPatternNat x y ===> True
 
 def namedPatternInt (x : Int) (y : Int) : Nat :=
  match x, y with
@@ -297,7 +297,7 @@ def iteNamedPatternInt (x : Int) (y : Int) : Nat :=
   else (Int.toNat (-x) - 2) * 8
 
 -- ∀ (x y : Int), namedPatternInt x y = iteNamedPatternInt x y ===> True
-#testOptimize ["MatchToITE_15"] ∀ (x y : Int), namedPatternInt x y = iteNamedPatternInt x y ===> True
+#testOptimize ["MatchToITE_15", proof] ∀ (x y : Int), namedPatternInt x y = iteNamedPatternInt x y ===> True
 
 
 def namedPatternList (x : List Int) (y : List Nat) : Nat :=
@@ -329,7 +329,7 @@ def iteReducedMatchNil (x : List Int) (y : List Nat) : Nat :=
  else List.length x + List.length y + 8
 
 -- ∀ (y : List Nat), namedPatternList List.nil y = iteReducedMatchNil List.nil y ===> True
-#testOptimize ["MatchToITE_17"] ∀ (y : List Nat), namedPatternList List.nil y = iteReducedMatchNil List.nil y ===> True
+#testOptimize ["MatchToITE_17", proof] ∀ (y : List Nat), namedPatternList List.nil y = iteReducedMatchNil List.nil y ===> True
 
 
 def iteReducedMatchCons (x : List Int) (y : List Nat) : Nat :=
@@ -337,7 +337,7 @@ def iteReducedMatchCons (x : List Int) (y : List Nat) : Nat :=
  else List.length x + List.length y + 8
 
 -- ∀ (m n : Nat) (y : List Nat), namedPatternList [m, n] y = iteReducedMatchCons [m, n] y ===> True
-#testOptimize ["MatchToITE_18"]
+#testOptimize ["MatchToITE_18", proof]
   ∀ (m n : Nat) (y : List Nat), namedPatternList [m, n] y = iteReducedMatchCons [m, n] y ===> True
 
 

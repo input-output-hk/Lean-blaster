@@ -3,6 +3,7 @@ import Blaster.Command.Syntax
 import Blaster.Smt.Translate
 import Blaster.Optimize
 import Blaster.Logging.Basic
+import Blaster.Command.MatchEq
 
 open Lean Elab Tactic Meta
 open Blaster.Optimize Blaster.Smt Blaster.Options Blaster.Syntax
@@ -137,6 +138,7 @@ def substProofStackFVars (steps : Array Blaster.Optimize.ProofStep)
       | .resolve f ps n bs => .resolve f (ps.map (·.replaceFVars from_ to_)) n (binders bs)
       | .eta f ps n bs =>
         .eta (f.replaceFVars from_ to_) (ps.map (·.replaceFVars from_ to_)) n (binders bs)
+      | .matchEq l r bs => .matchEq (l.replaceFVars from_ to_) (r.replaceFVars from_ to_) (binders bs)
       | s => s
 
 /-- The binders of `ys` that `idx` matches, and the binders of `xs` they stand for. -/
@@ -1387,6 +1389,14 @@ def applyProofStack (goal : MVarId) (steps : Array Blaster.Optimize.ProofStep)
         -- as before
         unless b?.any (!·.outside) do plain := plain.push (.rewrite proof symm)
         if let some b := b? then all := all.push b
+      | .matchEq l r bs =>
+        let bs ← canonBinders bs
+        -- a step the replay cannot prove is left out, which leaves a gap
+        let some proof ← proveMatchEq? (← canonicalForm cache l) (← canonicalForm cache r) bs
+          | continue
+        let b? ← closeOverBinders proof false bs
+        unless b?.any (!·.outside) do plain := plain.push (.rewrite proof false)
+        if let some b := b? then all := all.push b
       | .exact proof => plain := plain.push (.exact (← canonicalForm cache proof))
       | .resolve f ps n bs =>
         plain := plain.push (.resolve f (← ps.mapM (canonicalForm cache)) n (← canonBinders bs))
@@ -1482,7 +1492,7 @@ private def stepInstances (steps : Array Blaster.Optimize.ProofStep) : MetaM (Ar
   for s in steps do
     let p ← match s with
       | .rewrite p _ _ | .exact p => pure p
-      | .unfold _ | .resolve .. | .eta .. => continue
+      | .unfold _ | .resolve .. | .eta .. | .matchEq .. => continue
     let .const c _ := p.getAppFn | continue
     let mut ty := (← getConstInfo c).type
     for a in p.getAppArgs do
@@ -1589,7 +1599,7 @@ private def proveForallEq (lhs rhs : Expr) (p q : Nat) (idx : Array (Option Nat)
       return (← rhsBinders[j]?.join, pos[← idx[j]!]!)
     let last := ((rhsBinders.extract 0 ys.size).filterMap id).back?
     let onQ : Blaster.Optimize.ProofStep → Bool
-      | .rewrite _ _ bs => bs.any (some ·.fvar == last)
+      | .rewrite _ _ bs | .matchEq _ _ bs => bs.any (some ·.fvar == last)
       | _ => true
     -- out of the telescopes, or the replay could close it with one of their fvars
     let (inner, g, bs) ← withLCtx lctx localInsts do

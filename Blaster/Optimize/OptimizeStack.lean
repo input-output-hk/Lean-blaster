@@ -211,6 +211,9 @@ def stackContinuity (stack : List OptimizeStack) (optExpr : Expr) (skipCache := 
                     setNormalizeMatchInfo true
                     let mWait := .OptimizeMatchInfoWaitForInst rf args extraArgs.size pInfo mInfo prevNormMatch :: xs
                     -- NOTE: we only optimize the lhs forall body and not the types.
+                    -- the steps on the generic instance are dropped, as those of a recursive
+                    -- function body: the replay proves the match steps from the matcher itself
+                    enterRecFunBody
                     return Sum.inl (.MatchLhsSkipForallType t :: .MatchRhsLambdaWaitForType n bi b :: mWait)
               | _ => throwEnvError "stackContinuity: lambda expected for match instance but got {reprStr instApp}"
 
@@ -220,6 +223,7 @@ def stackContinuity (stack : List OptimizeStack) (optExpr : Expr) (skipCache := 
        -- update cache isMatcherCache
        -- reset option normalizeMatchInfo
        setNormalizeMatchInfo prevNormMatch
+       exitRecFunBody
        if let Expr.const n _ := f then
          let argInfo := ({ name := n, nameExpr := f, instApp := optExpr, recInfo := mInfo } : MatchInfo)
          updateIsMatcherCache n argInfo

@@ -149,7 +149,7 @@ def beqColorDegree : Color → Color → (Nat → Bool)
 --   beqColorDegree (Color.blue x) (Color.blue y) n =
 --     if n == 0 then true else beqColor x y ===> True
 -- NOTE: Test case considering match expression returning function and applied to extra arguments.
-#testOptimize [ "MatchReduce_12" ]
+#testOptimize [ "MatchReduce_12", proof ]
   ∀ (x y : Color) (n : Nat),
     beqColorDegree (Color.blue x) (Color.blue y) n =
       if n == 0 then true else beqColor x y ===> True
@@ -298,7 +298,7 @@ def heqMatchTwo (x : List Int) (y : Nat) (g : (y : Nat) → y = 0 → Nat) : Nat
 -- ∀ (α : Type) (x : List α), [] = x
 -- NOTE: Match is normalized to ite since we are no more constrainted
 -- with Decidable instance on Eq.
-#testOptimize [ "MatchReduceUnchanged_1" ]
+#testOptimize [ "MatchReduceUnchanged_1", proof ]
   ∀ (α : Type) (x : List α), discrAbstractOne x none ===>
   ∀ (α : Type) (x : List α), [] = x
 
@@ -306,7 +306,7 @@ def heqMatchTwo (x : List Int) (y : Nat) (g : (y : Nat) → y = 0 → Nat) : Nat
 -- ∀ (α : Type) (y : Option α), none = y
 -- NOTE: Match is normalized to ite since we are no more constrainted
 -- with Decidable instance on Eq.
-#testOptimize [ "MatchReduceUnchanged_2" ]
+#testOptimize [ "MatchReduceUnchanged_2", proof ]
   ∀ (α : Type) (y : Option α), discrAbstractOne ([] : List α) y ===>
   ∀ (α : Type) (y : Option α), none = y
 
@@ -362,7 +362,7 @@ variable (n : Nat)
 --   (fun _ =>
 --     Blaster.dite' (1 = n) (fun _ => 2) (fun _ => Nat.add 1 n))
 -- NOTE: normalization via match to ite rule
-#testOptimize [ "MatchReduceUnchanged_5" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_5", proof ] (norm-result: 1)
   namedPatternNatOne n (Nat.succ Nat.zero) ===>
     Blaster.dite' (0 = n)
       (fun _ => 0)
@@ -498,7 +498,7 @@ def filterNat (x : Nat) : Nat :=
 --     Blaster.dite' (2 = n) (fun _ => 3)
 --     (fun _ => Blaster.dite' (4 = n) (fun _ => 8) (fun _ => Nat.mul 3 n)))
 -- NOTE: normalized via match to ite rule
-#testOptimize [ "MatchReduceUnchanged_11" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_11", proof ] (norm-result: 1)
   filterNat n ===>
     Blaster.dite' (0 = n) (fun _ => 1)
     (fun _ =>
@@ -508,7 +508,7 @@ def filterNat (x : Nat) : Nat :=
 -- filterNat (Nat.succ (Nat.succ (Nat.succ n))) ===>
 --   Blaster.dite' (1 = n) (fun _ => 8) (fun _ => Nat.mul 3 (Nat.add 3 n))
 -- NOTE: Normalized and simplified via match to ite rule
-#testOptimize [ "MatchReduceUnchanged_12" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_12", proof ] (norm-result: 1)
   filterNat (Nat.succ (Nat.succ (Nat.succ n))) ===>
     Blaster.dite' (1 = n) (fun _ => 8) (fun _ => Nat.mul 3 (Nat.add 3 n))
 
@@ -520,7 +520,7 @@ variable (s : String)
 --     (fun _ => Blaster.dite' ("ccc" = s)
 --               (fun _ => 3)
 --               (fun _ => Blaster.dite' ("dddd" = s ) (fun _ => 4) (fun _ => 5))))
-#testOptimize [ "MatchReduceUnchanged_13" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_13", proof ] (norm-result: 1)
   filterStringOne s ===>
    Blaster.dite' ("a" = s) (fun _ => 1)
     (fun _ =>
@@ -746,7 +746,7 @@ def getOrIdx (l : List Nat) (i : Nat) : Nat := if h : i < l.length then l[i] els
 --       binds `k := (1 + m) - 2`. The `Int.ofNat` literal alternatives are eliminated by the
 --       `Int.ofNat N = Int.neg (Int.ofNat (N' + e)) ==> False` equality rule and the `Int.negSucc`
 --       literal conditions are normalized by `Int.negSucc N = Int.neg (Int.ofNat e) ==> N + 1 = e`.
-#testOptimize [ "MatchReduceUnchanged_18" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_18", proof ] (norm-result: 1)
   intLit (Int.negSucc m) ===>
   Blaster.dite' (0 = m) (fun _ => 300) fun _ =>
     Blaster.dite' (4 = m) (fun _ => 304) fun _ =>
@@ -755,14 +755,14 @@ def getOrIdx (l : List Nat) (i : Nat) : Nat := if h : i < l.length then l[i] els
 
 -- natLit (m + 2) ===> Blaster.dite' (3 = m) (fun _ => 105) fun _ => m
 -- NOTE: `5` potentially matches `2 + m` (binding `m := 3`), `k + 2` unifies with `k := m`
-#testOptimize [ "MatchReduceUnchanged_19" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_19", proof ] (norm-result: 1)
   natLit (m + 2) ===> Blaster.dite' (3 = m) (fun _ => 105) fun _ => m
 
 -- natNamed (m + 1) ===>
 --   Blaster.dite' (m < 2) (fun _ => Nat.add m (Nat.add 1 m)) fun _ => Nat.mul (Nat.add 1 m) (Nat.sub (Nat.add 1 m) 3)
 -- NOTE: named pattern aliases are bound through the equality map: `m@(k + 3)` gives `m := 1 + m`,
 --       `k := (1 + m) - 3` and `m@(k + 1)` gives `m := 1 + m`, `k := m`
-#testOptimize [ "MatchReduceUnchanged_20" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_20", proof ] (norm-result: 1)
   natNamed (m + 1) ===>
   Blaster.dite' (m < 2) (fun _ => Nat.add m (Nat.add 1 m)) fun _ => Nat.mul (Nat.add 1 m) (Nat.sub (Nat.add 1 m) 3)
 
@@ -796,7 +796,7 @@ def getOrIdx (l : List Nat) (i : Nat) : Nat := if h : i < l.length then l[i] els
 --     (fun _ => Blaster.dite' (w < Int.ofNat 3) (fun _ => 0) fun _ => Nat.mul 3 (Nat.sub (Int.toNat w) 3))
 --     fun _ => Nat.add 2 (Nat.sub (Int.toNat (Int.neg w)) 1)
 -- NOTE: the Nat literal discriminator unifies with `k + 1` (`k := 2`) and `k` (`k := 3`)
-#testOptimize [ "MatchReduceUnchanged_22" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_22", proof ] (norm-result: 1)
   mixedLit 3 w ===>
   Blaster.dite' (Int.negSucc 0 < w)
     (fun _ => Blaster.dite' (w < Int.ofNat 3) (fun _ => 0) fun _ => Nat.mul 3 (Nat.sub (Int.toNat w) 3))
@@ -804,12 +804,12 @@ def getOrIdx (l : List Nat) (i : Nat) : Nat := if h : i < l.length then l[i] els
 
 -- mixedLit n (-7) ===> Blaster.dite' (0 = n) (fun _ => 0) fun _ => Nat.add 6 (Nat.sub n 1)
 -- NOTE: `-7 = Int.negSucc 6` unifies with `.negSucc m` (`m := 6`) and refutes `.negSucc 0` and `.ofNat _`
-#testOptimize [ "MatchReduceUnchanged_23" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_23", proof ] (norm-result: 1)
   mixedLit n (-7) ===> Blaster.dite' (0 = n) (fun _ => 0) fun _ => Nat.add 6 (Nat.sub n 1)
 
 -- mixedLit n 10 ===> Blaster.dite' (2 = n) (fun _ => 10) fun _ => Nat.mul 7 n
 -- NOTE: `10` unifies with `.ofNat m` (`m := 10`) and `.ofNat (m + 3)` (`m := 7`)
-#testOptimize [ "MatchReduceUnchanged_24" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_24", proof ] (norm-result: 1)
   mixedLit n 10 ===> Blaster.dite' (2 = n) (fun _ => 10) fun _ => Nat.mul 7 n
 
 /-! ## Test cases on further discriminator and pattern shapes.
@@ -872,7 +872,7 @@ def charLitWrap (x : Option Char) : Nat :=
   | none => 0
 
 #testOptimize [ "MatchReduce_90", proof ] charLitWrap (some 'b') = 2 ===> True
-#testOptimize [ "MatchReduce_91" ] charLitWrap (some 'z') = 3 ===> True
+#testOptimize [ "MatchReduce_91", proof ] charLitWrap (some 'z') = 3 ===> True
 
 -- lambda terms as discriminators: a variable pattern binds the lambda, which is then applied in the rhs
 inductive Fn where
@@ -1024,12 +1024,12 @@ def namedNested (x : Nat) (y : Option Nat) : Nat :=
 -- mixedLit 0 (-(Int.ofNat (m + 1))) ===> Blaster.dite' (0 = m) (fun _ => 1) fun _ => 0
 -- NOTE: `Int.negSucc 0` potentially matches `Int.neg (Int.ofNat (1 + m))` (`m := 0`), the other
 --       alternatives are refuted; normalized via match to ite rule
-#testOptimize [ "MatchReduceUnchanged_31" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_31", proof ] (norm-result: 1)
   mixedLit 0 (-(Int.ofNat (m + 1))) ===> Blaster.dite' (0 = m) (fun _ => 1) fun _ => 0
 
 -- natOff (m + 1) ===> Blaster.dite' (0 = m) (fun _ => 7) fun _ => Nat.sub (Nat.add 1 m) 2
 -- NOTE: `k + 2` vs `1 + m` leaves `k + 1` vs `m` (potential match, `k := (1 + m) - 2`), `0` is refuted
-#testOptimize [ "MatchReduceUnchanged_32" ] (norm-result: 1)
+#testOptimize [ "MatchReduceUnchanged_32", proof ] (norm-result: 1)
   natOff (m + 1) ===> Blaster.dite' (0 = m) (fun _ => 7) fun _ => Nat.sub (Nat.add 1 m) 2
 
 

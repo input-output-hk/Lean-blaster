@@ -584,8 +584,8 @@ def arithEq? (op1 : Expr) (op2 : Expr) : TranslateEnvT (Option Expr) := do
     optimizer's normal forms it walks the prefix `structEq?` walked to decide `false`, and at most
     the terms when that mismatch is one `noConfusion` cannot carry. Return `none` when there is no
     such mismatch or `fieldNe` cannot lift it (an `HEq` whose types differ). It runs `MetaM`
-    inference on the optimizer's terms, so call it under `withLocalContext`. -/
-def structNeProof? (op1 op2 : Expr) : TranslateEnvT (Option Expr) := do
+    inference, so on the optimizer's terms call it under `withLocalContext`. -/
+def structNeProof? (op1 op2 : Expr) : MetaM (Option Expr) := do
   -- Pairs met by the descent, each with the index of the pair of which it is a field.
   let mut pairs : Array (Expr × Expr × Option Nat) := #[(op1, op2, none)]
   let mut todo : Array Nat := #[0]

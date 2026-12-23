@@ -806,6 +806,15 @@ def pushApplyDIteStep (α β g c : Expr) : TranslateEnvT Unit := do
   let Expr.sort v ← inferTypeEnv β | return ()
   pushProofStep (.rewrite (mkApp4 (mkConst ``Blaster.apply_dite' [u, v]) α β g c))
 
+/-- Push the step replacing the `match` application `lhs` by `rhs`, with their mvars instantiated,
+    as the optimizer assigns the mvars of the match arguments again later.
+    A `casesOn` application has no splitter for the replay and pushes no step. -/
+def pushMatchEqStep (lhs rhs : Expr) : TranslateEnvT Unit := do
+  let .const n _ := lhs.getAppFn | return
+  unless isMatcherCore (← getEnv) n do return
+  let inst e := if e.hasMVar then instantiateSharedMVars e else pure e
+  pushProofStep (.matchEq (← inst lhs) (← inst rhs))
+
 /-- `true` iff the type `t` mentions the bound variable `i`, up to type annotations
     (e.g., an `optParam` default) and a head redex.
 -/

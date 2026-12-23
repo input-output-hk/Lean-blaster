@@ -14,9 +14,10 @@ def modifyProofEnv (f : ProofEnv → ProofEnv) : TranslateEnvT Unit :=
   modify fun ⟨s, o, p⟩ => ⟨s, o, f p⟩
 
 /-- Push a proof step onto the appropriate proof stack.
-    When optimizing a recursive function body, steps go to `localProofStack`;
+    When optimizing a recursive function body or the generic instance of a matcher, steps go to
+    `localProofStack`;
     otherwise they go to the global `proofStack`.
-    A rewrite, resolve or eta step records the binders open when it is pushed. -/
+    A rewrite, resolve, eta or match step records the binders open when it is pushed. -/
 @[always_inline, inline]
 def pushProofStep (step : ProofStep) : TranslateEnvT Unit :=
   modifyProofEnv fun p =>
@@ -24,6 +25,7 @@ def pushProofStep (step : ProofStep) : TranslateEnvT Unit :=
       | .rewrite pf symm _ => .rewrite pf symm p.openBinders
       | .resolve f ps n _ => .resolve f ps n p.openBinders
       | .eta f ps n _ => .eta f ps n p.openBinders
+      | .matchEq l r _ => .matchEq l r p.openBinders
       | s => s
     if p.optimizeRecFunBody then { p with localProofStack := p.localProofStack.push step }
     else { p with proofStack := p.proofStack.push step }

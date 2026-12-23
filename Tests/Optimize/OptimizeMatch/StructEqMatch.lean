@@ -28,7 +28,7 @@ def discrAbstractIntOne (x : List α) (y : Option α) : Int :=
  -- can be performed across instances, e.g. using the same match function
  -- with different instantiations.
  -- NOTE: Test case reduce to True due to match over fun propagation rule
-#testOptimize ["MatchStructEq_1"]
+#testOptimize ["MatchStructEq_1", proof]
   ∀ (α : Type) (x : List α) (y : Option α), discrAbstractOne x y → discrAbstractIntOne x y = 1 ===> True
 
 inductive Color where
@@ -45,7 +45,7 @@ inductive Color where
 -- can be performed across instances, e.g. using the same match function
 -- with different instantiations.
 -- NOTE: Test case reduced to True due to match over fun propagation rule
-#testOptimize ["MatchStructEq_2"]
+#testOptimize ["MatchStructEq_2", proof]
   ∀ (x : List Color) (y : Option Color), discrAbstractOne x y → discrAbstractIntOne x y = 1 ===> True
 
 
@@ -70,7 +70,7 @@ inductive Purpose
  | Rewarding
 deriving BEq
 
-#testOptimize ["MatchStructEq_3"]
+#testOptimize ["MatchStructEq_3", proof]
   ∀ (x : List Color) (y : Option Color)
     (v : List Purpose) (w : Option Purpose),
     List.length x = List.length v →
@@ -134,6 +134,26 @@ def discrAbstractIntTwo (x : List α) (y : Option α) : Int :=
       (fun (_ : List Purpose) => False)
       (fun (_ : List Purpose) (_ : Option Purpose) => True) )
 
+def discrAbstractNatTwo (x : List Nat) (y : Option Nat) : Bool :=
+  match x, y with
+  | [], some _ => true
+  | _, none => false
+  | _, _ => true
+
+-- ∀ (x : List Nat) (y : Option Nat) (r : Bool), r = discrAbstractNatTwo x y → r = discrAbstractTwo x y ===> True
+-- Test case to ensure that structural equivalence on match expression
+-- can be performed across match functions with the same patterns.
+#testOptimize ["MatchStructEq_5", proof]
+  ∀ (x : List Nat) (y : Option Nat) (r : Bool),
+    r = discrAbstractNatTwo x y → r = discrAbstractTwo x y ===> True
+
+-- ∀ (x : List Nat) (y : Option Nat), (discrAbstractNatTwo x y = true) = (discrAbstractTwo x y = true) ===> True
+-- Test case to ensure that structural equivalence on match expression
+-- can be performed across match functions with the same patterns.
+#testOptimize ["MatchStructEq_6", proof]
+  ∀ (x : List Nat) (y : Option Nat),
+    (discrAbstractNatTwo x y = true) = (discrAbstractTwo x y = true) ===> True
+
 
 /-! Test cases to validate when structural equivalence must not be applied. -/
 
@@ -177,7 +197,7 @@ instance : DecidableEq BuiltinArg := BuiltinArg.decEq
 -- ∀ (l : BuiltinArg), (BuiltinArg.ArgQ = l ∨ BuiltinArg.ArgV = l)
 -- Test case to ensure that we are not wrongly performing structural equivalence on match
 -- NOTE: Reduction due to ite over function propagation rule
-#testOptimize [ "MatchStructEqUnchanged_1" ]
+#testOptimize [ "MatchStructEqUnchanged_1", proof ]
   ∀ (x : Nat) (l : BuiltinArg), ifArgVOtherwiseError x l ≠ ifArgQOtherwiseError x l ===>
   ∀ (l : BuiltinArg), (BuiltinArg.ArgQ = l ∨ BuiltinArg.ArgV = l)
 
@@ -192,7 +212,7 @@ def discrAbstractInversedOne (x : List α) (y : Option α) : Bool :=
 -- ∀ (α : Type) (x : List α) (y : Option α), discrAbstract x y ≠ discrAbstractInversed x y ===> False
 -- NOTE: match is now normalized to ite since we are no more constrained with the decidable instance for Eq
 -- Test case to ensure that we are not wrongly performing structural equivalence on match
-#testOptimize [ "MatchStructEqUnchanged_2" ]
+#testOptimize [ "MatchStructEqUnchanged_2", proof ]
   ∀ (α : Type) (x : List α) (y : Option α), discrAbstractOne x y ≠ discrAbstractInversedOne x y ===> False
 
 
