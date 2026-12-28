@@ -760,6 +760,11 @@ structure SmtEnv where
   -/
   topLevelVars : TopLevelVars
 
+  /-- Map keeping track of the large numerals already defined as Smt constants
+      (see function `numeralToSmtTerm`).
+      An entry `n := s` states that `(define-fun s () Int n)` has been submitted. -/
+  largeNumeralCache : HashMap Nat SmtSymbol
+
   /-- Cache memoizing the string representation for an Smt Symbol -/
   symbolStrCache : HashMap SmtSymbol String
 
@@ -804,6 +809,7 @@ instance : Inhabited SmtEnv where
      fvarsCache := HashMap.emptyWithCapacity,
      quantifiedFVars := HashMap.emptyWithCapacity,
      topLevelVars := Array.mkEmpty 17,
+     largeNumeralCache := HashMap.emptyWithCapacity,
      symbolStrCache := HashMap.emptyWithCapacity,
      funCtorCache := HashMap.emptyWithCapacity,
      coerceCache := HashMap.emptyWithCapacity,
