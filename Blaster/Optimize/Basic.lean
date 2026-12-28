@@ -2,6 +2,7 @@ import Lean
 import Lean.Util.MonadCache
 import Blaster.Command.Options
 import Blaster.Logging
+import Blaster.Optimize.AppRewriter
 import Blaster.Optimize.Rewriting.FunPropagation
 import Blaster.Optimize.Rewriting.OptimizeApp
 import Blaster.Optimize.Rewriting.OptimizeConst
@@ -126,9 +127,13 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
 
   | .AppOptimizeImplicitArgs f args idx startIdx stopIdx pInfo prevInApp :: xs =>
        if idx ≥ stopIdx then
+         -- try registered rewriter first to avoid optimizing the explicit arguments
+         if let some re ← rewriteApp? f args then
+           setIsAppArg prevInApp
+           optimizeExprAux (.InitOptimizeExpr re :: xs)
          -- normalizing ite/match function application first to
          -- avoid handling extra args in optimizeDITEChoice, matchReduction and funPropagation
-         if let some re ← normChoiceApplication? f args prevInApp then
+         else if let some re ← normChoiceApplication? f args prevInApp then
            -- trace[Optimize.normChoiceApp] "normalizing choice application {reprStr f} {reprStr args} => {reprStr re}"
            optimizeExprAux (re :: xs)
          else if isBlasterDiteConst f && args.size ≥ 2 then
@@ -162,8 +167,11 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
        if idx ≥ stopIdx then
          -- restore previous isAppArg flag
          setIsAppArg prevInApp
+         -- try registered rewriter again, now that all arguments have been optimized
+         if let some re ← rewriteApp? f args then
+           optimizeExprAux (.InitOptimizeExpr re :: xs)
          -- apply match normalization rules
-         if let some argInfo := mInfo then
+         else if let some argInfo := mInfo then
            match (← optimizeMatch f args argInfo xs) with
            | Sum.inr e' => return e'
            | Sum.inl stack' => optimizeExprAux stack'
