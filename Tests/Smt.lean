@@ -2,6 +2,7 @@
 import Tests.Smt.Benchmarks
 import Tests.Smt.SmtEqArith
 import Tests.Smt.SmtInt
+import Tests.Smt.SmtLargeNumeral
 import Tests.Smt.SmtList
 import Tests.Smt.SmtLtArith
 import Tests.Smt.SmtMatch

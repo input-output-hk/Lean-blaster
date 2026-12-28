@@ -504,6 +504,28 @@ def trueSmt : SmtTerm := .BoolTerm true
 def falseSmt : SmtTerm := .BoolTerm false
 
 
+/-- Decimal representation of `n`. Same result as `Nat.repr n`, whose cost is quadratic in
+    the number of digits: here `n` is split around the powers `10 ^ (18 * 2 ^ k)`, so that
+    large numerals benefit from fast big number division. -/
+partial def natToDecimal (n : Nat) : String :=
+  padded n (powers (10 ^ 18) 18 []) 0 ""
+
+  where
+    /-- `(10 ^ k, k)` for each splitting power not greater than `n`, largest first. -/
+    powers (p : Nat) (k : Nat) (acc : List (Nat × Nat)) : List (Nat × Nat) :=
+      if p > n then acc else powers (p * p) (2 * k) ((p, k) :: acc)
+
+    /-- Append `m` to `acc`, with leading zeros up to `width` digits. -/
+    padded (m : Nat) (ps : List (Nat × Nat)) (width : Nat) (acc : String) : String :=
+      match ps with
+      | [] =>
+          let s := Nat.repr m
+          acc.pushn '0' (width - s.length) ++ s
+      | (p, k) :: ps =>
+          if width == 0 && m < p then padded m ps 0 acc
+          else padded (m % p) ps k (padded (m / p) ps (width - k) acc)
+
+
 /-! Convert an Integer literal to an Smt representation. -/
 def intLitSmt (n : Int) : SmtTerm :=
  match n with

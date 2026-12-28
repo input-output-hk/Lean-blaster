@@ -262,6 +262,25 @@ def declareSort (nm : SmtSymbol) (n : Nat) : TranslateEnvT Unit :=
 def defineSort (nm : SmtSymbol) (args : Option (Array SmtSymbol)) (b : SortExpr) : TranslateEnvT Unit :=
   trySubmitCommand! (.defineSort nm args b)
 
+/-- Size in bits from which a numeral is defined once as an Smt constant. -/
+def largeNumeralBits : Nat := 1024
+
+/-- Convert the numeral `n` to an Smt term:
+     - When `n` has at most `largeNumeralBits` bits:
+         - return `n`
+     - Otherwise (writing `n` at each occurrence would dominate the size of the query):
+         - submit `(define-fun $num{i} () Int n)` when `n` is met for the first time
+         - return `$num{i}`
+-/
+def numeralToSmtTerm (n : Nat) : TranslateEnvT SmtTerm := do
+  if n.log2 < largeNumeralBits then return natLitSmt n
+  let cache := (← get).smtEnv.largeNumeralCache
+  if let some s := cache.get? n then return smtSimpleVarId s
+  let s := mkNormalSymbol s!"$num{cache.size}"
+  defineFun s #[] intSort (.DecTerm (natToDecimal n))
+  modify (fun env => { env with smtEnv.largeNumeralCache := env.smtEnv.largeNumeralCache.insert n s })
+  return smtSimpleVarId s
+
 /-- Assert a proposition `p`. -/
 def assertTerm (p : SmtTerm) : TranslateEnvT Unit := trySubmitCommand! (.assertTerm p)
 

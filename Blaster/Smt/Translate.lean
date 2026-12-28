@@ -15,8 +15,10 @@ partial def translateExpr (e : Expr) (topLevel := true) : TranslateEnvT SmtTerm 
     withTranslateEnvCache e fun _ => do
     trace[Translate.expr] "translating {reprStr e}"
     logReprExpr "Translate:" e
-    if let some n := isIntValue? e then return intLitSmt n
-    if let some n := isNatValue? e then return natLitSmt n
+    if let some n := isIntValue? e then
+      let t ← numeralToSmtTerm n.natAbs
+      return (if n < 0 then negSmt t else t)
+    if let some n := isNatValue? e then return ← numeralToSmtTerm n
     if let some s := isStrValue? e then
       match strLitSmt s with
       | .ok t => return t
