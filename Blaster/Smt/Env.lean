@@ -1,4 +1,5 @@
 import Lean
+import Std.Internal.UV.Timer
 import Blaster.Command.Options
 import Blaster.Optimize.Env
 import Blaster.Smt.EmitCommand
@@ -533,27 +534,34 @@ def getModel : TranslateEnvT (List String) := do
     getVarValue (v : SmtSymbol × Name) : TranslateEnvT String := do
       return s!"{v.2}: {← evalTerm (smtSimpleVarId v.1)}"
 
+/-- Period (in ms) at which the cancel token is checked while Z3 is running. -/
+private def cancelPollMs : UInt64 := 20
+
 /-- Retrieve sat result from `h`.
     An error is triggered when an unexpected check-sat result is obtained.
     Function can be called only after a check-sat
 -/
 partial def getSatResult (p : IO.Process.Child ⟨.piped, .piped, .piped⟩) : TranslateEnvT Result := do
   let res ← IO.asTask p.stdout.getLine -- only one line expected for checkSat result
-  waitForResult res
+  if (← readThe Core.Context).cancelTk?.isSome then waitOrCancel res
+  match normalizeLine (← IO.ofExcept res.get) with
+  | "sat\n"     => return (.Falsified (← getModel))
+  | "unsat\n"   => return .Valid
+  | "unknown\n" => return .Undetermined -- unknown is also return when timeout is set to stdin
+  | err => throwEnvError s!"checkSat: Unexpected check-sat result: {err}"
 
  where
-   waitForResult (res : Task (Except IO.Error String)) : TranslateEnvT Result := do
+   /-- Block until `res` is available, waking up every `cancelPollMs` to check the cancel token.
+       NOTE: the timer is deliberately not stopped once `res` is available: it expires by itself
+       without holding a thread, and in Lean 4.24 `Timer.stop` can crash when racing with expiration.
+   -/
+   waitOrCancel (res : Task (Except IO.Error String)) : TranslateEnvT Unit := do
      checkCancelTk?
-     if ← IO.hasFinished res then
-       match normalizeLine (← IO.ofExcept res.get) with
-       | "sat\n"     => return (.Falsified (← getModel))
-       | "unsat\n"   => return .Valid
-       | "unknown\n" => return .Undetermined -- unknown is also return when timeout is set to stdin
-       | err => throwEnvError s!"checkSat: Unexpected check-sat result: {err}"
-     else
-       let sleepTimeMs := (20 : UInt32)
-       IO.sleep sleepTimeMs
-       waitForResult res
+     unless ← IO.hasFinished res do
+       let timer ← Std.Internal.UV.Timer.mk cancelPollMs (repeating := false)
+       let tick := (← timer.next).result?
+       IO.waitAny [res.map (sync := true) fun _ => (), tick.map (sync := true) fun _ => ()]
+       waitOrCancel res
 
 /-- Check satisfiability of current Smt query and return the result.
     An error is triggered when an unexpected check-sat result is obtained.
