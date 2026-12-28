@@ -23,7 +23,7 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <h1>Lean 4 tactic benchmark</h1>
 <p class="lede">9 tactics compared across 12 theorem suites. Each tactic runs in its own isolated Lake project on its latest branch and that branch's Lean toolchain; every column shows the toolchain and commit it ran on.</p>
 <div class="spanline">toolchains v4.24.0 – v4.37.1 &middot; 9 tactics &middot; 12 suites</div>
-<p class="compare-note">Changes compared with the <a href="https://github.com/input-output-hk/Lean-blaster/actions/runs/49224436336">2026-12-14</a> run. Only unchanged statements count as gains or losses; new goals have no baseline.</p>
+<p class="compare-note">Changes compared with the <a href="https://github.com/input-output-hk/Lean-blaster/actions/runs/50740070909">2026-12-21</a> run. Only unchanged statements count as gains or losses; new goals have no baseline.</p>
 </header>
 <nav class="jump" aria-label="Report sections"><a href="#overview">Overview</a><a href="#suites">Suites</a><a href="#versions">Versions</a><a href="#notes">How to read</a></nav>
 <h2 id="overview">Overview</h2>
@@ -45,26 +45,26 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 </div>
 <h3>Overall standing</h3><div class="table-scroll"><table class="standings"><tr><th>#</th><th>tactic</th><th>solved</th><th>since last run</th><th class="bar-col">share solved</th></tr>
 <tr><td class="mono dim">1</td><td class="mono">blaster</td><td class="mono"><b>484</b>/671 <span class="dim">(72%)</span></td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="width:72.1%"></span></div></td></tr>
-<tr><td class="mono dim">2</td><td class="mono">hammer</td><td class="mono"><b>477</b>/671 <span class="dim">(71%)</span></td><td><span class="delta gain">+18</span> <span class="delta loss">−13</span></td><td><div class="bar"><span style="width:71.1%"></span></div></td></tr>
+<tr><td class="mono dim">2</td><td class="mono">hammer</td><td class="mono"><b>477</b>/671 <span class="dim">(71%)</span></td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="width:71.1%"></span></div></td></tr>
 <tr><td class="mono dim">3</td><td class="mono">grind</td><td class="mono"><b>416</b>/671 <span class="dim">(62%)</span></td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="width:62.0%"></span></div></td></tr>
 <tr><td class="mono dim">4</td><td class="mono">auto</td><td class="mono"><b>380</b>/671 <span class="dim">(57%)</span></td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="width:56.6%"></span></div></td></tr>
 <tr><td class="mono dim">5</td><td class="mono">aesop</td><td class="mono"><b>378</b>/671 <span class="dim">(56%)</span></td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="width:56.3%"></span></div></td></tr>
 <tr><td class="mono dim">6</td><td class="mono">blaster (only-optimize: 1)</td><td class="mono"><b>268</b>/671 <span class="dim">(40%)</span></td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="width:39.9%"></span></div></td></tr>
 <tr><td class="mono dim">7</td><td class="mono">simp</td><td class="mono"><b>165</b>/671 <span class="dim">(25%)</span></td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="width:24.6%"></span></div></td></tr>
-<tr><td class="mono dim">8</td><td class="mono">smt +model</td><td class="mono"><b>120</b>/671 <span class="dim">(18%)</span></td><td><span class="delta gain">+7</span> <span class="delta loss">−1</span></td><td><div class="bar"><span style="width:17.9%"></span></div></td></tr>
+<tr><td class="mono dim">8</td><td class="mono">smt +model</td><td class="mono"><b>120</b>/671 <span class="dim">(18%)</span></td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="width:17.9%"></span></div></td></tr>
 <tr><td class="mono dim">9</td><td class="mono">omega</td><td class="mono"><b>80</b>/671 <span class="dim">(12%)</span></td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="width:11.9%"></span></div></td></tr>
 </table></div>
 <h2 id="versions">Versions run</h2><div class="table-scroll">
 <table class="manifest"><tr><th>tactic</th><th>branch</th><th>toolchain</th><th>commit</th><th>build</th></tr>
-<tr><td class="mono">blaster</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.24.0</td><td class="mono">848952234</td><td class="mono" style="color:#147761">OK</td></tr>
-<tr><td class="mono">blaster (only-optimize: 1)</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.24.0</td><td class="mono">848952234</td><td class="mono" style="color:#147761">OK</td></tr>
-<tr><td class="mono">smt +model</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.37.0</td><td class="mono">412049cbd</td><td class="mono" style="color:#147761">OK</td></tr>
-<tr><td class="mono">auto</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.37.0</td><td class="mono">5243d4b87</td><td class="mono" style="color:#147761">OK</td></tr>
-<tr><td class="mono">aesop</td><td class="mono">stable</td><td class="mono">leanprover/lean4:v4.37.1</td><td class="mono">(via mathlib)</td><td class="mono" style="color:#147761">OK</td></tr>
-<tr><td class="mono">hammer</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.37.0</td><td class="mono">3b13fb045</td><td class="mono" style="color:#147761">OK</td></tr>
-<tr><td class="mono">omega</td><td class="mono">stable</td><td class="mono">leanprover/lean4:v4.37.1</td><td class="mono">(core)</td><td class="mono" style="color:#147761">OK</td></tr>
-<tr><td class="mono">grind</td><td class="mono">stable</td><td class="mono">leanprover/lean4:v4.37.1</td><td class="mono">(core)</td><td class="mono" style="color:#147761">OK</td></tr>
-<tr><td class="mono">simp</td><td class="mono">stable</td><td class="mono">leanprover/lean4:v4.37.1</td><td class="mono">(core)</td><td class="mono" style="color:#147761">OK</td></tr>
+<tr><td class="mono">blaster</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.24.0</td><td class="mono">848952234</td><td class="mono" style="color:#147761">CACHED</td></tr>
+<tr><td class="mono">blaster (only-optimize: 1)</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.24.0</td><td class="mono">848952234</td><td class="mono" style="color:#147761">CACHED</td></tr>
+<tr><td class="mono">smt +model</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.37.0</td><td class="mono">412049cbd</td><td class="mono" style="color:#147761">CACHED</td></tr>
+<tr><td class="mono">auto</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.37.0</td><td class="mono">5243d4b87</td><td class="mono" style="color:#147761">CACHED</td></tr>
+<tr><td class="mono">aesop</td><td class="mono">stable</td><td class="mono">leanprover/lean4:v4.37.1</td><td class="mono">(via mathlib)</td><td class="mono" style="color:#147761">CACHED</td></tr>
+<tr><td class="mono">hammer</td><td class="mono">main</td><td class="mono">leanprover/lean4:v4.37.0</td><td class="mono">3b13fb045</td><td class="mono" style="color:#147761">CACHED</td></tr>
+<tr><td class="mono">omega</td><td class="mono">stable</td><td class="mono">leanprover/lean4:v4.37.1</td><td class="mono">(core)</td><td class="mono" style="color:#147761">CACHED</td></tr>
+<tr><td class="mono">grind</td><td class="mono">stable</td><td class="mono">leanprover/lean4:v4.37.1</td><td class="mono">(core)</td><td class="mono" style="color:#147761">CACHED</td></tr>
+<tr><td class="mono">simp</td><td class="mono">stable</td><td class="mono">leanprover/lean4:v4.37.1</td><td class="mono">(core)</td><td class="mono" style="color:#147761">CACHED</td></tr>
 </table></div>
 <h2 id="suites">Suite details</h2>
 <h3 class="group-title">Home turf categories</h3>
@@ -76,22 +76,22 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <tr><td class="mono">smt +model</td><td class="mono"><b>5</b>/50 (10%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:10.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:90.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">45</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>28</b>/50 (56%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:56.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:44.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">22</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>40</b>/50 (80%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:80.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:20.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">10</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>46</b>/50 (92%)</td><td><span class="delta gain">+0</span> <span class="delta loss">−1</span></td><td><div class="bar"><span style="background:#16836c;width:92.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:8.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">4</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>46</b>/50 (92%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:92.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:8.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">4</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>6</b>/50 (12%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:12.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:88.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">44</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>44</b>/50 (88%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:88.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:12.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">6</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>13</b>/50 (26%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:26.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:74.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">37</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>50 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">aesop_l43</td>
 <td class="cell mono" style="color:#147761" data-thm="aesop_l43" data-tac="blaster" data-st="OK" data-info="solved in 1767 ms" title="solved in 1767 ms">✓ 1767 ms</td>
@@ -649,25 +649,25 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <table class="summary"><tr><th>tactic</th><th>solved</th><th>since last run</th><th class="bar-col">breakdown</th><th>timeout</th><th>env</th><th>fail</th></tr>
 <tr><td class="mono">blaster</td><td class="mono"><b>39</b>/50 (78%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:78.0%"></span><span style="background:#c18a20;width:2.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:20.0%"></span></div></td><td class="mono">1</td><td class="mono" style="color:#35648c">0</td><td class="mono">10</td></tr>
 <tr><td class="mono">blaster (only-optimize: 1)</td><td class="mono"><b>27</b>/50 (54%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:54.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:46.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">23</td></tr>
-<tr><td class="mono">smt +model</td><td class="mono"><b>13</b>/50 (26%)</td><td><span class="delta gain">+0</span> <span class="delta loss">−1</span></td><td><div class="bar"><span style="background:#16836c;width:26.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:74.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">37</td></tr>
+<tr><td class="mono">smt +model</td><td class="mono"><b>13</b>/50 (26%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:26.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:74.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">37</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>46</b>/50 (92%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:92.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:8.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">4</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>40</b>/50 (80%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:80.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:20.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">10</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>44</b>/50 (88%)</td><td><span class="delta gain">+0</span> <span class="delta loss">−3</span></td><td><div class="bar"><span style="background:#16836c;width:88.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:12.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">6</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>44</b>/50 (88%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:88.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:12.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">6</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>12</b>/50 (24%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:24.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:76.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">38</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>41</b>/50 (82%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:82.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:18.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">9</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>25</b>/50 (50%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:50.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:50.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">25</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>50 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">add_reorder</td>
 <td class="cell mono" style="color:#147761" data-thm="add_reorder" data-tac="blaster" data-st="OK" data-info="solved in 1855 ms" title="solved in 1855 ms">✓ 1855 ms</td>
@@ -1228,22 +1228,22 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <tr><td class="mono">smt +model</td><td class="mono"><b>17</b>/50 (34%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:34.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:66.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">33</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>37</b>/50 (74%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:74.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:26.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">13</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>38</b>/50 (76%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:76.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:24.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">12</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>46</b>/50 (92%)</td><td><span class="delta gain">+0</span> <span class="delta loss">−1</span></td><td><div class="bar"><span style="background:#16836c;width:92.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:8.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">4</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>46</b>/50 (92%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:92.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:8.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">4</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>17</b>/50 (34%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:34.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:66.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">33</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>37</b>/50 (74%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:74.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:26.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">13</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>25</b>/50 (50%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:50.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:50.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">25</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>50 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">fixedissues_issue12_l9</td>
 <td class="cell mono" style="color:#147761" data-thm="fixedissues_issue12_l9" data-tac="blaster" data-st="OK" data-info="solved in 1782 ms" title="solved in 1782 ms">✓ 1782 ms</td>
@@ -1804,22 +1804,22 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <tr><td class="mono">smt +model</td><td class="mono"><b>5</b>/50 (10%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:10.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:90.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">45</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>38</b>/50 (76%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:76.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:24.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">12</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>36</b>/50 (72%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:72.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:28.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">14</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>42</b>/50 (84%)</td><td><span class="delta gain">+0</span> <span class="delta loss">−2</span></td><td><div class="bar"><span style="background:#16836c;width:84.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:16.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">8</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>42</b>/50 (84%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:84.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:16.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">8</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>0</b>/50 (0%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:100.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">50</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>36</b>/50 (72%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:72.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:28.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">14</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>10</b>/50 (20%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:20.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:80.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">40</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>50 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">fluidsuptests_l13</td>
 <td class="cell mono" style="color:#a54444" data-thm="fluidsuptests_l13" data-tac="blaster" data-st="FAIL" data-info="tactic did not close the goal" title="tactic did not close the goal">✗ FAIL</td>
@@ -2387,15 +2387,15 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>50 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">auto_l6</td>
 <td class="cell mono" style="color:#147761" data-thm="auto_l6" data-tac="blaster" data-st="OK" data-info="solved in 1864 ms" title="solved in 1864 ms">✓ 1864 ms</td>
@@ -2957,22 +2957,22 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <tr><td class="mono">smt +model</td><td class="mono"><b>6</b>/44 (14%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:13.6%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:86.4%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">38</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>44</b>/44 (100%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:100.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:0.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">0</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>44</b>/44 (100%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:100.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:0.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">0</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>43</b>/44 (98%)</td><td><span class="delta gain">+0</span> <span class="delta loss">−1</span></td><td><div class="bar"><span style="background:#16836c;width:97.7%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:2.3%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">1</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>43</b>/44 (98%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:97.7%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:2.3%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">1</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>1</b>/44 (2%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:2.3%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:97.7%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">43</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>44</b>/44 (100%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:100.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:0.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">0</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>5</b>/44 (11%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:11.4%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:88.6%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">39</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>44 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">AndIntro_01</td>
 <td class="cell mono" style="color:#147761" data-thm="AndIntro_01" data-tac="blaster" data-st="OK" data-info="solved in 1791 ms" title="solved in 1791 ms">✓ 1791 ms</td>
@@ -3467,22 +3467,22 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <tr><td class="mono">smt +model</td><td class="mono"><b>9</b>/96 (9%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:9.4%"></span><span style="background:#c18a20;width:2.1%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:88.5%"></span></div></td><td class="mono">2</td><td class="mono" style="color:#35648c">0</td><td class="mono">85</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>32</b>/96 (33%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:33.3%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:66.7%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">64</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>23</b>/96 (24%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:24.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:76.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">73</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>43</b>/96 (45%)</td><td><span class="delta gain">+8</span> <span class="delta loss">−2</span></td><td><div class="bar"><span style="background:#16836c;width:44.8%"></span><span style="background:#c18a20;width:1.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:54.2%"></span></div></td><td class="mono">1</td><td class="mono" style="color:#35648c">0</td><td class="mono">52</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>43</b>/96 (45%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:44.8%"></span><span style="background:#c18a20;width:1.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:54.2%"></span></div></td><td class="mono">1</td><td class="mono" style="color:#35648c">0</td><td class="mono">52</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>30</b>/96 (31%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:31.2%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:68.8%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">66</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>35</b>/96 (36%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:36.5%"></span><span style="background:#c18a20;width:2.1%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:61.5%"></span></div></td><td class="mono">2</td><td class="mono" style="color:#35648c">0</td><td class="mono">59</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>17</b>/96 (18%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:17.7%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:82.3%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">79</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>96 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">numbertheory_4x3m7y3neq2003</td>
 <td class="cell mono" style="color:#9a6b12" data-thm="numbertheory_4x3m7y3neq2003" data-tac="blaster" data-st="TIMEOUT" data-info="timed out" title="timed out">⏱ TIMEOUT</td>
@@ -4546,25 +4546,25 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <table class="summary"><tr><th>tactic</th><th>solved</th><th>since last run</th><th class="bar-col">breakdown</th><th>timeout</th><th>env</th><th>fail</th></tr>
 <tr><td class="mono">blaster</td><td class="mono"><b>104</b>/108 (96%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:96.3%"></span><span style="background:#c18a20;width:3.7%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:0.0%"></span></div></td><td class="mono">4</td><td class="mono" style="color:#35648c">0</td><td class="mono">0</td></tr>
 <tr><td class="mono">blaster (only-optimize: 1)</td><td class="mono"><b>61</b>/108 (56%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:56.5%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:43.5%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">47</td></tr>
-<tr><td class="mono">smt +model</td><td class="mono"><b>24</b>/108 (22%)</td><td><span class="delta gain">+7</span> <span class="delta loss">−0</span></td><td><div class="bar"><span style="background:#16836c;width:22.2%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:77.8%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">84</td></tr>
+<tr><td class="mono">smt +model</td><td class="mono"><b>24</b>/108 (22%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:22.2%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:77.8%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">84</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>100</b>/108 (93%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:92.6%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:7.4%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">8</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>67</b>/108 (62%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:62.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:38.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">41</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>102</b>/108 (94%)</td><td><span class="delta gain">+7</span> <span class="delta loss">−2</span></td><td><div class="bar"><span style="background:#16836c;width:94.4%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:5.6%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">6</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>102</b>/108 (94%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:94.4%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:5.6%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">6</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>7</b>/108 (6%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:6.5%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:93.5%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">101</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>93</b>/108 (86%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:86.1%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:13.9%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">15</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>37</b>/108 (34%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:34.3%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:65.7%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">71</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>108 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">zero_add</td>
 <td class="cell mono" style="color:#147761" data-thm="zero_add" data-tac="blaster" data-st="OK" data-info="solved in 1762 ms" title="solved in 1762 ms">✓ 1762 ms</td>
@@ -5763,22 +5763,22 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <tr><td class="mono">smt +model</td><td class="mono"><b>0</b>/52 (0%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:100.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">52</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>4</b>/52 (8%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:7.7%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:92.3%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">48</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>36</b>/52 (69%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:69.2%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:30.8%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">16</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>47</b>/52 (90%)</td><td><span class="delta gain">+1</span> <span class="delta loss">−1</span></td><td><div class="bar"><span style="background:#16836c;width:90.4%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:9.6%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">5</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>47</b>/52 (90%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:90.4%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:9.6%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">5</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>1</b>/52 (2%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:1.9%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:98.1%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">51</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>42</b>/52 (81%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:80.8%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:19.2%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">10</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>16</b>/52 (31%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:30.8%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:69.2%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">36</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>52 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">compl_union</td>
 <td class="cell mono" style="color:#147761" data-thm="compl_union" data-tac="blaster" data-st="OK" data-info="solved in 2055 ms" title="solved in 2055 ms">✓ 2055 ms</td>
@@ -6361,22 +6361,22 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <tr><td class="mono">smt +model</td><td class="mono"><b>0</b>/7 (0%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:100.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">7</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>0</b>/7 (0%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:100.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">7</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>7</b>/7 (100%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:100.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:0.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">0</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>6</b>/7 (86%)</td><td><span class="delta gain">+1</span> <span class="delta loss">−0</span></td><td><div class="bar"><span style="background:#16836c;width:85.7%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:14.3%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">1</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>6</b>/7 (86%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:85.7%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:14.3%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">1</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>0</b>/7 (0%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:100.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">7</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>0</b>/7 (0%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:100.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">7</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>0</b>/7 (0%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:0.0%"></span><span style="background:#c75e5e;width:100.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">0</td><td class="mono">7</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>7 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">d_sum_1024</td>
 <td class="cell mono" style="color:#147761" data-thm="d_sum_1024" data-tac="blaster" data-st="OK" data-info="solved in 18523 ms" title="solved in 18523 ms">✓ 18523 ms</td>
@@ -6471,15 +6471,15 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>6 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">w1_add</td>
 <td class="cell mono" style="color:#147761" data-thm="w1_add" data-tac="blaster" data-st="OK" data-info="solved in 2356 ms" title="solved in 2356 ms">✓ 2356 ms</td>
@@ -6556,22 +6556,22 @@ table{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel)
 <tr><td class="mono">smt +model</td><td class="mono"><b>1</b>/108 (1%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.9%"></span><span style="background:#c18a20;width:0.9%"></span><span style="background:#4b78a3;width:7.4%"></span><span style="background:#c75e5e;width:90.7%"></span></div></td><td class="mono">1</td><td class="mono" style="color:#35648c">8</td><td class="mono">98</td></tr>
 <tr><td class="mono">auto</td><td class="mono"><b>4</b>/108 (4%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:3.7%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:7.4%"></span><span style="background:#c75e5e;width:88.9%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">8</td><td class="mono">96</td></tr>
 <tr><td class="mono">aesop</td><td class="mono"><b>2</b>/108 (2%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:1.9%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:7.4%"></span><span style="background:#c75e5e;width:90.7%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">8</td><td class="mono">98</td></tr>
-<tr><td class="mono">hammer</td><td class="mono"><b>5</b>/108 (5%)</td><td><span class="delta gain">+1</span> <span class="delta loss">−0</span></td><td><div class="bar"><span style="background:#16836c;width:4.6%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:7.4%"></span><span style="background:#c75e5e;width:88.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">8</td><td class="mono">95</td></tr>
+<tr><td class="mono">hammer</td><td class="mono"><b>5</b>/108 (5%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:4.6%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:7.4%"></span><span style="background:#c75e5e;width:88.0%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">8</td><td class="mono">95</td></tr>
 <tr><td class="mono">omega</td><td class="mono"><b>1</b>/108 (1%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.9%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:7.4%"></span><span style="background:#c75e5e;width:91.7%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">8</td><td class="mono">99</td></tr>
 <tr><td class="mono">grind</td><td class="mono"><b>1</b>/108 (1%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.9%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:7.4%"></span><span style="background:#c75e5e;width:91.7%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">8</td><td class="mono">99</td></tr>
 <tr><td class="mono">simp</td><td class="mono"><b>0</b>/108 (0%)</td><td><span class="delta neutral">no change</span></td><td><div class="bar"><span style="background:#16836c;width:0.0%"></span><span style="background:#c18a20;width:0.0%"></span><span style="background:#4b78a3;width:7.4%"></span><span style="background:#c75e5e;width:92.6%"></span></div></td><td class="mono">0</td><td class="mono" style="color:#35648c">8</td><td class="mono">100</td></tr>
 </table></div>
 <details class="matrix-details"><summary>Explore theorem results <span>108 goals × 9 tactics</span></summary>
 <div class="scroll"><table class="matrix"><tr><th class="thm">theorem</th>
-<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234</div></th>
-<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd</div></th>
-<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87</div></th>
-<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib)</div></th>
-<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045</div></th>
-<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core)</div></th>
-<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core)</div></th>
+<th><div class="tac">blaster</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">blaster (only-optimize: 1)</div><div class="ver">v4.24.0 · 848952234 · cached</div></th>
+<th><div class="tac">smt +model</div><div class="ver">v4.37.0 · 412049cbd · cached</div></th>
+<th><div class="tac">auto</div><div class="ver">v4.37.0 · 5243d4b87 · cached</div></th>
+<th><div class="tac">aesop</div><div class="ver">v4.37.1 · (via mathlib) · cached</div></th>
+<th><div class="tac">hammer</div><div class="ver">v4.37.0 · 3b13fb045 · cached</div></th>
+<th><div class="tac">omega</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">grind</div><div class="ver">v4.37.1 · (core) · cached</div></th>
+<th><div class="tac">simp</div><div class="ver">v4.37.1 · (core) · cached</div></th>
 </tr>
 <tr><td class="thm mono">verina_basic_1</td>
 <td class="cell mono" style="color:#147761" data-thm="verina_basic_1" data-tac="blaster" data-st="OK" data-info="solved in 4969 ms" title="solved in 4969 ms">✓ 4969 ms</td>

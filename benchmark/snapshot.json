@@ -1,8 +1,8 @@
 {
   "run": {
-    "id": "50740070909",
-    "time": "2026-12-21T07:45:20+00:00",
-    "url": "https://github.com/input-output-hk/Lean-blaster/actions/runs/50740070909"
+    "id": "52236463612",
+    "time": "2026-12-28T06:07:04+00:00",
+    "url": "https://github.com/input-output-hk/Lean-blaster/actions/runs/52236463612"
   },
   "schema_version": 1,
   "statements": {
@@ -6986,7 +6986,7 @@
   "versions": {
     "aesop": {
       "branch": "stable",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "(via mathlib)",
       "tactic": "aesop",
       "tool": "aesop",
@@ -6994,7 +6994,7 @@
     },
     "auto": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "5243d4b87",
       "tactic": "auto",
       "tool": "auto",
@@ -7002,7 +7002,7 @@
     },
     "blaster": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "848952234",
       "tactic": "blaster",
       "tool": "blaster",
@@ -7010,7 +7010,7 @@
     },
     "blaster (only-optimize: 1)": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "848952234",
       "tactic": "blaster (only-optimize: 1)",
       "tool": "blaster",
@@ -7018,7 +7018,7 @@
     },
     "grind": {
       "branch": "stable",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "(core)",
       "tactic": "grind",
       "tool": "baselines",
@@ -7026,7 +7026,7 @@
     },
     "hammer": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "3b13fb045",
       "tactic": "hammer",
       "tool": "hammer",
@@ -7034,7 +7034,7 @@
     },
     "omega": {
       "branch": "stable",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "(core)",
       "tactic": "omega",
       "tool": "baselines",
@@ -7042,7 +7042,7 @@
     },
     "simp": {
       "branch": "stable",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "(core)",
       "tactic": "simp",
       "tool": "baselines",
@@ -7050,7 +7050,7 @@
     },
     "smt +model": {
       "branch": "main",
-      "build_status": "OK",
+      "build_status": "CACHED",
       "resolved_commit": "412049cbd",
       "tactic": "smt +model",
       "tool": "smt",
