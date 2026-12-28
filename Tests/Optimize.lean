@@ -1,3 +1,4 @@
+import Tests.Optimize.AppRewriter
 
 import Tests.Optimize.FunPropagation
 import Tests.Optimize.NormChoiceApp
