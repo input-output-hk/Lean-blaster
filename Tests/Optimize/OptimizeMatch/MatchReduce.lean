@@ -1105,6 +1105,12 @@ def fnVal2 (n : Nat) (v : FnIdx n) : Nat :=
 #testOptimize [ "MatchReduce_116", proof ] fnVal2 0 .z = 7 ===> True
 #testOptimize [ "MatchReduce_117", proof ] fnVal2 1 .s = 2 ===> True
 
+def dep : (n : Nat) → Fin (n + 1) → Nat
+  | 0, _ => 1
+  | n + 1, k => k.val + n
+
+#testOptimize [ "MatchReduce_118", proof ] dep 0 0 = 1 ===> True
+
 -- ∀ (k : Nat) (w : FnIdx k), fnVal k w ≤ 2 ===> True
 -- NOTE: normalized to `ite` on the index and the constructor, then reduced to True
 #testOptimize [ "MatchReduceUnchanged_35" ]

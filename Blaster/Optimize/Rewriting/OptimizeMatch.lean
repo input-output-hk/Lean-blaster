@@ -547,9 +547,13 @@ def matchReduction?
     -- try match reduction first
     if let some (r, rargs) ← reduceMatch? args mInfo resolveArgs then
       let e ← instantiateSharedMVars (mkAppN f rargs)
-      let matchType := getLambdaBody (← instantiateMatchType mInfo rargs)
+      let matchType := getLambdaBody (← instantiateSharedMVars (← instantiateMatchType mInfo rargs))
       let rhs ← instantiateSharedMVars r.betaReduced
-      unless e.hasSorry do
+      let sound ← try
+        withLocalContext <| check e
+        withNewMCtxDepth <| isDefEq e rhs
+        catch _ => pure false
+      unless e.hasSorry || !sound do
         pushFoldStep (← matchLevel matchType) matchType e rhs
       return some (.InitOptimizeExpr r.betaReduced r.prevMVarIdDecls)
     -- try to apply match constant propagation rules
