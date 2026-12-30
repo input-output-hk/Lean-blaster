@@ -109,19 +109,19 @@ variable (z : Int)
 
 -- [y, x, z] == [x, y, z] ===> x == y
 -- NOTE: Reduction via `reduceApp` rule
-#testOptimize [ "BEqIntUnchanged_4" ] [y, x, z] == [x, y, z] ===> x == y
+#testOptimize [ "BEqIntUnchanged_4", proof ] [y, x, z] == [x, y, z] ===> x == y
 
 -- ∀ (x y z : Int), [y, x, z] == [x, y, z] ===> ∀ (x y : Int), x = y
 -- NOTE: Reduction via `reduceApp` rule applied on recursive functions
 -- NOTE: `true = (a == b)` is reduce to `a = b` when `isCompatibleBeqType Type(a)`
-#testOptimize [ "BEqIntUnchanged_5" ] ∀ (x y z : Int), [y, x, z] == [x, y, z] ===>
+#testOptimize [ "BEqIntUnchanged_5", proof ] ∀ (x y z : Int), [y, x, z] == [x, y, z] ===>
                                       ∀ (x y : Int), x = y
 
 -- ∀ (x y z v : Int), [y, x, z] == [x, y, v] ===>
 -- ∀ (x y z v : Int), true = (((x == y) && (z == v)) && (x == y))
 -- NOTE: Reduction via `reduceApp` rule applied on recursive functions
 -- NOTE: can be reduced to (x == y) && (z == v) with additional boolean simplification rules.
-#testOptimize [ "BEqIntUnchanged_6" ] ∀ (x y z v : Int), [y, x, z] == [x, y, v] ===>
+#testOptimize [ "BEqIntUnchanged_6", proof ] ∀ (x y z v : Int), [y, x, z] == [x, y, v] ===>
                                       ∀ (x y z v : Int), true = (((x == y) && (z == v)) && (x == y))
 
 -- ∀ (x : Int), (x == 1234) ===> ∀ (x : Int), (x == 1234)

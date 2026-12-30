@@ -249,7 +249,13 @@ def optimizeApp
        let (f', args') := getAppFnWithArgs e
        if let some r ← funPropagation? f' args' (← isAppArg) then return Sum.inl (r :: stack)
        -- try to reduce app if all params are constructors
-       if let some be ← reduceApp? f' args' then return Sum.inl (.InitOptimizeExpr be.betaReduced be.prevMVarIdDecls :: stack)
+       if let some be ← reduceApp? f' args' then
+        let app ← instantiateSharedMVars (mkAppN f' args')
+        let rhs ← instantiateSharedMVars be.betaReduced
+        unless app.hasSorry do
+          let ty ← inferTypeEnv app
+          pushFoldStep (← getLevelEnv ty) ty app rhs
+        return Sum.inl (.InitOptimizeExpr be.betaReduced be.prevMVarIdDecls :: stack)
        normRecFun f' args' e stack
     else stackContinuity stack e -- proceed with continuity
 

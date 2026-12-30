@@ -12,7 +12,7 @@ namespace Test.BEqList
 #testOptimize [ "BEqListCst_1", proof ] ∀ (α : Type), [BEq α] → (List.nil : List α) == List.nil ===> True
 
 -- List.nil == [x, y, z] ===> False (with Type(x) = α)
-#testOptimize [ "BEqListCst_2" ] ∀ (α : Type) (x y z : α), [BEq α] → List.nil == [x, y, z] ===> False
+#testOptimize [ "BEqListCst_2", proof ] ∀ (α : Type) (x y z : α), [BEq α] → List.nil == [x, y, z] ===> False
 
 -- [x, y] == [x, y, z] ===> False
 -- NOTE: Reduce to False via `reduceApp` rule, which is also applicable on recursive functions
@@ -27,18 +27,18 @@ namespace Test.BEqList
 
 -- [x] == [x] ===> x == x
 -- NOTE: Reduction via `reduceApp` rule, which is also applicable on recursive functions.
-#testOptimize [ "BEqListUnchanged_1" ] ∀ (α : Type) (x : α), [BEq α] → [x] == [x] ===>
+#testOptimize [ "BEqListUnchanged_1", proof ] ∀ (α : Type) (x : α), [BEq α] → [x] == [x] ===>
                                        ∀ (α : Type) (x : α), [BEq α] → true = (x == x)
 
 -- [x] == [y] ===> x == y
 -- NOTE: Reduction via `reduceApp` rule, which is also applicable on recursive functions.
-#testOptimize [ "BEqListUnchanged_2" ] ∀ (α : Type) (x y : α), [BEq α] → [x] == [y] ===>
+#testOptimize [ "BEqListUnchanged_2", proof ] ∀ (α : Type) (x y : α), [BEq α] → [x] == [y] ===>
                                        ∀ (α : Type) (x y : α), [BEq α] → true = (x == y)
 
 -- ∀ (α : Type) (x y z : α), [BEq α] → [x, y, z] == [x, y, z] ===>
 -- ∀ (α : Type) (x y z : α), [BEq α] → true = ((y == y && z == z) && x == x)
 -- NOTE: Reduction via `reduceApp` rule, which is also applicable on recursive functions
-#testOptimize [ "BEqListUnchanged_3" ] ∀ (α : Type) (x y z : α), [BEq α] → [x, y, z] == [x, y, z] ===>
+#testOptimize [ "BEqListUnchanged_3", proof ] ∀ (α : Type) (x y z : α), [BEq α] → [x, y, z] == [x, y, z] ===>
                                        ∀ (α : Type) (x y z : α), [BEq α] →
                                          true = ((y == y && z == z) && x == x)
 
@@ -46,7 +46,7 @@ namespace Test.BEqList
 -- ∀ (α : Type) (x y z : α), [BEq α] → [y, z, x] == [x, y, z] ===>
 -- ∀ (α : Type) (x y z : α), [BEq α] → true = ((x == z && z == y) && y == x)
 -- NOTE: Reduction via `reduceApp` rule, which is also applicable on recursive functions
-#testOptimize [ "BEqListUnchanged_4" ] ∀ (α : Type) (x y z : α), [BEq α] → [y, z, x] == [x, y, z] ===>
+#testOptimize [ "BEqListUnchanged_4", proof ] ∀ (α : Type) (x y z : α), [BEq α] → [y, z, x] == [x, y, z] ===>
                                        ∀ (α : Type) (x y z : α), [BEq α] →
                                          true = ((x == z && z == y) && y == x)
 
@@ -70,19 +70,19 @@ variable (y : α)
 variable (z : α)
 
 -- List.append [x] [y] == [x, y, z] ===> false
-#testOptimize [ "BEqListReduce_1" ] List.append [x] [y] == [x, y, z] ===> false
+#testOptimize [ "BEqListReduce_1", proof ] List.append [x] [y] == [x, y, z] ===> false
 
 -- List.append [x] [y] == [z, x, y] ===> false
-#testOptimize [ "BEqListReduce_2" ] List.append [x] [y] == [z, x, y] ===> false
+#testOptimize [ "BEqListReduce_2", proof ] List.append [x] [y] == [z, x, y] ===> false
 
 -- List.append [x] [y, z, x] == [y, z, x] ===> false
-#testOptimize [ "BEqListReduce_3" ] List.append [x] [y, z, x] == [y, z, x] ===> false
+#testOptimize [ "BEqListReduce_3", proof ] List.append [x] [y, z, x] == [y, z, x] ===> false
 
 -- List.drop 2 [y, z, x] == [y, z, x] ===> false
-#testOptimize [ "BEqListReduce_4" ] List.drop 2 [y, z, x] == [y, z, x] ===> false
+#testOptimize [ "BEqListReduce_4", proof ] List.drop 2 [y, z, x] == [y, z, x] ===> false
 
 -- List.take 2 [y, z, x] == [y, z, x] ===> false
-#testOptimize [ "BEqListReduce_5" ] List.take 2 [y, z, x] == [y, z, x] ===> false
+#testOptimize [ "BEqListReduce_5", proof ] List.take 2 [y, z, x] == [y, z, x] ===> false
 
 
 -- TODO: add other test cases when normalization and simplification rules are introduced for List.

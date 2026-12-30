@@ -114,13 +114,13 @@ variable (z : Nat)
 
 -- [y, x, z] == [x, y, z] ===> x == y
 -- NOTE: Reduction via `reduceApp` rule applied on recursive function
-#testOptimize [ "BEqNatUnchanged_4" ] [y, x, z] == [x, y, z] ===> x == y
+#testOptimize [ "BEqNatUnchanged_4", proof ] [y, x, z] == [x, y, z] ===> x == y
 
 
 -- ∀ (x y z : Nat), [y, x, z] == [x, y, z] ===> ∀ (x y : Nat), x = y
 -- NOTE: Reduction via `reduceApp` rule applied on recursive function
 -- NOTE: `true = (a == b)` is reduced to `a = b`
-#testOptimize [ "BEqNatUnchanged_5" ] ∀ (x y z : Nat), [y, x, z] == [x, y, z] ===>
+#testOptimize [ "BEqNatUnchanged_5", proof ] ∀ (x y z : Nat), [y, x, z] == [x, y, z] ===>
                                       ∀ (x y : Nat), x = y
 
 
@@ -128,7 +128,7 @@ variable (z : Nat)
 -- ∀ (x y z v : Nat), (¬ (x = y) ∨ ((¬ (x = y) ∨ (z = v)) ∧ (x = y))) ∧ (x = y)
 -- NOTE: Reduction via `reduceApp` rule applied on recursive function
 -- NOTE: can be reduced to (x == y) && (z == v) with additional logical simplification rules.
-#testOptimize [ "BEqNatUnchanged_6" ] ∀ (x y z v : Nat), [y, x, z] == [x, y, v] ===>
+#testOptimize [ "BEqNatUnchanged_6", proof ] ∀ (x y z v : Nat), [y, x, z] == [x, y, v] ===>
                                       ∀ (x y z v : Nat), true = (((x == y) && (z == v)) && (x == y))
 
 
