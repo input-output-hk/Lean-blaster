@@ -1114,11 +1114,11 @@ def dep : (n : Nat) → Fin (n + 1) → Nat
 def appFn2 (x : Fn) (z : Nat) (a b : Nat) : Nat :=
   match x, z with
   | .mk f, 0 => f (a + b)
-  | .mk f, k + 1 => f k
+  | .mk f, k + 1 => f (a + k)
   | _, _ => 0
 
 #testOptimize [ "MatchReduce_119", proof ]
-  ∀ (h : Nat → Nat) (a b : Nat), appFn2 (.mk h) 0 a b = h (b + a) ===> True
+  ∀ (h : Nat → Nat) (a b : Nat), appFn2 (.mk h) 3 a b = h (a + 2) ===> True
 
 -- ∀ (k : Nat) (w : FnIdx k), fnVal k w ≤ 2 ===> True
 -- NOTE: normalized to `ite` on the index and the constructor, then reduced to True
