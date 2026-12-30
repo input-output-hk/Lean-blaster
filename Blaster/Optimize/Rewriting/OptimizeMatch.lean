@@ -550,8 +550,9 @@ def matchReduction?
       let matchType := getLambdaBody (← instantiateSharedMVars (← instantiateMatchType mInfo rargs))
       let rhs ← instantiateSharedMVars r.betaReduced
       let sound ← try
-        withLocalContext <| check e
-        withNewMCtxDepth <| isDefEq e rhs
+        withLocalContext <| do
+          check e
+          withNewMCtxDepth <| isDefEq e rhs
         catch _ => pure false
       unless e.hasSorry || !sound do
         pushFoldStep (← matchLevel matchType) matchType e rhs
