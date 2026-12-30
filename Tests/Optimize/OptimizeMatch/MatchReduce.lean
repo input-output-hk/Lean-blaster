@@ -181,7 +181,7 @@ def isRed (x : Color) : Prop :=
   | _  => True
 
 -- isRed (.red x) ===> True
-#testOptimize [ "MatchReduce_15" ] isRed (.red x) ===> True
+#testOptimize [ "MatchReduce_15", proof ] isRed (.red x) ===> True
 
 def filterStringOne (s : String) : Nat :=
   match s with
@@ -663,8 +663,8 @@ def intLit (x : Int) : Nat :=
 #testOptimize [ "MatchReduce_54", proof ] intLit (0 - 7) = 10 ===> True
 #testOptimize [ "MatchReduce_55", proof ] intLit (-0) = 200 ===> True
 -- off-by-one must be refuted
-#testOptimize [ "MatchReduce_56" ] intLit (-7) = 8 ===> False
-#testOptimize [ "MatchReduce_57" ] intLit (-5) = 6 ===> False
+#testOptimize [ "MatchReduce_56", proof ] intLit (-7) = 8 ===> False
+#testOptimize [ "MatchReduce_57", proof ] intLit (-5) = 6 ===> False
 #testOptimize [ "MatchReduce_58", proof ] intLit 7 = 7 ===> False
 
 -- named patterns on Int, on the whole discriminator and on the constructor argument
@@ -687,8 +687,8 @@ def intNamed (x : Int) : Nat :=
 #testOptimize [ "MatchReduce_66", proof ] intNamed (-4) = 3 ===> True
 #testOptimize [ "MatchReduce_67", proof ] intNamed (-2) = 3 ===> True
 #testOptimize [ "MatchReduce_68", proof ] intNamed (-1) = 1 ===> True
-#testOptimize [ "MatchReduce_69" ] intNamed (-7) = 30 ===> False
-#testOptimize [ "MatchReduce_70" ] intNamed (-2) = 2 ===> False
+#testOptimize [ "MatchReduce_69", proof ] intNamed (-7) = 30 ===> False
+#testOptimize [ "MatchReduce_70", proof ] intNamed (-2) = 2 ===> False
 
 -- several Nat/Int literal discriminators
 def mixedLit (x : Nat) (y : Int) : Nat :=
@@ -707,7 +707,7 @@ def mixedLit (x : Nat) (y : Int) : Nat :=
 #testOptimize [ "MatchReduce_75", proof ] mixedLit 1 2 = 0 ===> True
 -- `Int.negSucc 2` does not unify with `Int.negSucc 0` nor with `Int.ofNat _`
 #testOptimize [ "MatchReduce_76", proof ] mixedLit 0 (-3) = 0 ===> True
-#testOptimize [ "MatchReduce_77" ] mixedLit 3 (-7) = 9 ===> False
+#testOptimize [ "MatchReduce_77", proof ] mixedLit 3 (-7) = 9 ===> False
 
 -- named pattern `m@(k + 3)` unifies with the symbolic `Int.ofNat (3 + m)` (`m := 3 + m`, `k := m`)
 variable (m : Nat)
@@ -889,7 +889,7 @@ def applyF (f : Nat → Nat) : Nat :=
   match f with
   | g => g 1
 
-#testOptimize [ "MatchReduce_92" ] lamField (.mk (fun x => x + m)) 3 = (m + 1) + (m + 3) ===> True
+#testOptimize [ "MatchReduce_92", proof ] lamField (.mk (fun x => x + m)) 3 = (m + 1) + (m + 3) ===> True
 #testOptimize [ "MatchReduce_93", proof ] lamField (.mk h) 0 = h 1 ===> True
 #testOptimize [ "MatchReduce_94", proof ] applyF (fun x => x + m) = m + 1 ===> True
 
@@ -924,9 +924,9 @@ def someLit (x : Option Nat) : Nat :=
 #testOptimize [ "MatchReduce_99" ] someLit (some (m + 6)) = 2 ===> True
 
 -- discriminators resolved through the hypotheses (equality map) before reduction
-#testOptimize [ "MatchReduce_100" ]
+#testOptimize [ "MatchReduce_100", proof ]
   ∀ (x : Option Color) (y : Color), x = some (.red y) → isSomeRed x = some y ===> True
-#testOptimize [ "MatchReduce_101" ]
+#testOptimize [ "MatchReduce_101", proof ]
   ∀ (x : Option Color) (y : Color), some (.red y) = x → isSomeRed x = some y ===> True
 
 /-! Named patterns with hypotheses, aliases of aliases and nested matches on an alias. -/
@@ -1104,6 +1104,21 @@ def fnVal2 (n : Nat) (v : FnIdx n) : Nat :=
 #testOptimize [ "MatchReduce_115", proof ] fnVal 1 .s = 2 ===> True
 #testOptimize [ "MatchReduce_116", proof ] fnVal2 0 .z = 7 ===> True
 #testOptimize [ "MatchReduce_117", proof ] fnVal2 1 .s = 2 ===> True
+
+def dep : (n : Nat) → Fin (n + 1) → Nat
+  | 0, _ => 1
+  | n + 1, k => k.val + n
+
+#testOptimize [ "MatchReduce_118", proof ] dep 0 0 = 1 ===> True
+
+def appFn2 (x : Fn) (z : Nat) (a b : Nat) : Nat :=
+  match x, z with
+  | .mk f, 0 => f (a + b)
+  | .mk f, k + 1 => f (a + k)
+  | _, _ => 0
+
+#testOptimize [ "MatchReduce_119", proof ]
+  ∀ (h : Nat → Nat) (a b : Nat), appFn2 (.mk h) 3 a b = h (a + 2) ===> True
 
 -- ∀ (k : Nat) (w : FnIdx k), fnVal k w ≤ 2 ===> True
 -- NOTE: normalized to `ite` on the index and the constructor, then reduced to True

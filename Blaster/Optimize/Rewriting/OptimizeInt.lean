@@ -11,7 +11,7 @@ namespace Blaster.Optimize
     operation and `r` its literal value. -/
 @[always_inline, inline]
 def pushIntFoldStep (e r : Expr) : TranslateEnvT Unit := do
-  pushFoldStep (← mkIntType) e r
+  pushFoldStep levelOne (← mkIntType) e r
 
 /-- Apply the following simplification/normalization rules on `Int.neg` :
      - - (N) ==> "-" N    [proof: Eq.refl, see pushIntFoldStep, no step when N > 0]
@@ -623,10 +623,10 @@ def optimizeIntToNat (f : Expr) (args : Array Expr) : TranslateEnvT Expr := do
  let op := args[0]!
  if let some n := isIntValue? op then
    let r ← mkNatLitExpr (Int.toNat n)
-   pushFoldStep (← mkNatType) (mkApp f op) r
+   pushFoldStep levelOne (← mkNatType) (mkApp f op) r
    return r
  if let some e := op.app1? ``Int.ofNat then
-   pushFoldStep (← mkNatType) (mkApp f op) e
+   pushFoldStep levelOne (← mkNatType) (mkApp f op) e
    return e
  if let some e := intNegOfNat? op then
    pushProofStep (.rewrite (mkApp (mkConst ``Blaster.int_toNat_neg_ofNat) e))
